@@ -46,7 +46,7 @@ export const ROUTES = [
 // поэтому скрыты. Включить: поставить true (одна строка).
 // Отзывы с сайта и Telegram-бота: адрес веб-приложения Google Apps Script (scripts/feedback-apps-script.js).
 // Пусто — форма отзывов скрыта.
-export const FEEDBACK_URL = "";
+export const FEEDBACK_URL = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
 export const FEATURES = { reviews: false, tips: Boolean(FEEDBACK_URL), journal: false };
 
 // Цены, которые посетители видели в приложениях. Адрес веб-приложения Google Apps Script (таблица владельца).

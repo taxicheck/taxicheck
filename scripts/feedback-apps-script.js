@@ -2,7 +2,7 @@
 // Одна Google-таблица, один скрипт, без сервера.
 //
 // Установка (один раз):
-// 1. Google-таблица → Расширения → Apps Script → вставить этот файл целиком.
+// 1. script.google.com → Новый проект «TaxiCheck Отзывы» → вставить этот файл целиком.
 // 2. Настройки проекта (шестерёнка) → Свойства скрипта → добавить TELEGRAM_TOKEN = код от @BotFather.
 // 3. Начать развёртывание → Новое развёртывание → Веб-приложение. Запуск от имени: «Я», доступ: «Все».
 //    Скопировать адрес веб-приложения → в src/lib/data.js → FEEDBACK_URL.
@@ -13,11 +13,12 @@
 // На сайте видны только опубликованные. В таблице можно вручную поменять статус: ok / pending / deleted.
 
 const SHEET = "Отзывы";
+const SPREADSHEET_ID = "1HqyrW-k6mujxcsaTOKBS2kV078juC3CxHRuefqNaNXs"; // таблица «TaxiCheck — Отзывы» в Google Drive
 const HEAD = ["ID", "Время", "Источник", "Раздел", "Где", "Сервис", "Когда", "Цена €", "Текст", "Язык", "Статус"];
 const P = PropertiesService.getScriptProperties();
 
 function sheet_() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   let s = ss.getSheetByName(SHEET);
   if (!s) { s = ss.insertSheet(SHEET); s.appendRow(HEAD); s.setFrozenRows(1); }
   return s;
@@ -128,4 +129,12 @@ function tg_(u) {
   if (!st.text || st.text.trim().length < 5) { send_(chat, q.again); return; }
   add_({ src: "telegram", scope: "tg", where: st.where, app: st.app, when: st.when, price: st.price, text: st.text, lang: st.lang });
   send_(chat, q.done + "\n" + q.again);
+}
+
+// Проверка кода бота: в журнале будет только «ok» и имя бота, сам код не показывается
+function checkToken() {
+  const r = api_("getMe", {});
+  if (!r) { Logger.log("Нет свойства TELEGRAM_TOKEN"); return; }
+  const j = JSON.parse(r.getContentText());
+  Logger.log(j.ok ? "ok: @" + j.result.username : "Код неверный: " + j.description);
 }
