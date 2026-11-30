@@ -56,7 +56,7 @@ function doGet(e) {
 function doPost(e) {
   let b = {};
   try { b = JSON.parse(e.postData.contents || "{}"); } catch (x) { return out_({ ok: false }); }
-  if (b.update_id !== undefined) { tg_(b); return out_({ ok: true }); }
+  if (b.update_id !== undefined) { try { tg_(b); } catch (x) { console.error(x); } return HtmlService.createHtmlOutput("ok"); } // HtmlService отвечает 200 без переадресации — иначе Telegram видит 302 и повторяет
   if (b.hp) return out_({ ok: true });                       // ловушка для ботов
   if (!b.text || String(b.text).trim().length < 5) return out_({ ok: false, err: "short" });
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
@@ -76,7 +76,7 @@ const send_ = (chat, text, extra) => api_("sendMessage", Object.assign({ chat_id
 
 function setWebhook() {
   const url = WEBAPP_URL; // не getService().getUrl(): из редактора он даёт тестовый адрес /dev, Telegram получает 401
-  Logger.log(api_("setWebhook", { url: url, allowed_updates: ["message", "callback_query"] }).getContentText());
+  Logger.log(api_("setWebhook", { url: url, allowed_updates: ["message", "callback_query"], drop_pending_updates: true }).getContentText());
 }
 
 function notifyOwner_(id, r) {
