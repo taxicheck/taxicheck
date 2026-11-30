@@ -1,20 +1,27 @@
 ---
 import { EX } from "../lib/texts.js";
+import { FEEDBACK_URL } from "../lib/data.js";
 const { lang, scope, where } = Astro.props;
 const x = EX[lang];
 ---
-<section class="tips-block" data-scope={scope} data-where={where}>
+<section class="tips-block" data-scope={scope} data-where={where} data-url={FEEDBACK_URL}>
   <h2>{x.tipsHead}</h2>
   <p class="sub">{x.tipsSub}</p>
   <div data-tips-list><p class="empty">{x.tipsEmpty}</p></div>
   <form class="stack" novalidate style="margin-top:14px">
     <div class="grid2">
-      <div><label for={`w-${scope}`}>{x.tipsWhere}</label><input id={`w-${scope}`} name="where" value={where}></div>
-      <div><label for={`a-${scope}`}>{x.tipsApp}</label><input id={`a-${scope}`} name="app" placeholder="Bolt, Uber, Taxi…"></div>
+      <div><label for={`w-${scope}`}>{x.tipsWhere}</label><input id={`w-${scope}`} name="where" value={where} maxlength="80"></div>
+      <div><label for={`a-${scope}`}>{x.tipsApp}</label><input id={`a-${scope}`} name="app" placeholder="Taxi, Uber, Bolt…" maxlength="60"></div>
     </div>
-    <div><label for={`t-${scope}`}>{x.tipsText}</label><textarea id={`t-${scope}`} name="text" rows="3" placeholder={x.tipsPh}></textarea></div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn taxi" type="submit" style="min-width:200px">{x.tipsSend}</button><p class="toast" data-tips-msg></p></div>
+    <div class="grid2">
+      <div><label for={`d-${scope}`}>{x.tipsWhen}</label><input id={`d-${scope}`} name="when" placeholder={x.tipsWhenPh} maxlength="40"></div>
+      <div><label for={`p-${scope}`}>{x.tipsPrice}</label><input id={`p-${scope}`} name="price" type="number" inputmode="decimal" min="1" max="3000" step="0.5"></div>
+    </div>
+    <div><label for={`t-${scope}`}>{x.tipsText}</label><textarea id={`t-${scope}`} name="text" rows="4" maxlength="1500" placeholder={x.tipsPh}></textarea></div>
+    <input name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn taxi" type="submit" style="min-width:200px">{x.tipsSend}</button><p class="toast" data-tips-msg role="status"></p></div>
     <p class="hint">{x.tipsNote}</p>
+    <p class="hint"><a href="https://t.me/TaxiCheckEU_bot" rel="noopener">{x.tipsTg}</a></p>
   </form>
 </section>
 <script>

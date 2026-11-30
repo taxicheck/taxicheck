@@ -6,7 +6,8 @@
 // Всё требует проверки. Живые цены — только в приложении (кнопка «Открыть»).
 import Base from "../../layouts/Base.astro";
 import "leaflet/dist/leaflet.css";
-import { LANGS, ROUTES, PLACES, LINKS, TARIFF, REPORTS_URL } from "../../lib/data.js";
+import { LANGS, ROUTES, PLACES, LINKS, TARIFF, REPORTS_URL, FEATURES } from "../../lib/data.js";
+import Tips from "../../components/Tips.astro";
 
 export function getStaticPaths() { return LANGS.map((lang) => ({ params: { lang } })); }
 const { lang } = Astro.params;
@@ -199,6 +200,8 @@ const json = JSON.stringify(DATA).replace(/</g, "\\u003c");
         </form>
       </section>
     )}
+
+    {FEATURES.tips && <Tips lang={lang} scope="all" where="München" />}
 
     <p class="cmp-stand">{T.stand}</p>
 
