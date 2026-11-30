@@ -16,6 +16,7 @@ const SHEET = "Отзывы";
 const SPREADSHEET_ID = "1HqyrW-k6mujxcsaTOKBS2kV078juC3CxHRuefqNaNXs"; // таблица «TaxiCheck — Отзывы» в Google Drive
 const HEAD = ["ID", "Время", "Источник", "Раздел", "Где", "Сервис", "Когда", "Цена €", "Текст", "Язык", "Статус"];
 const P = PropertiesService.getScriptProperties();
+const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec"; // адрес веб-приложения (развёртывание «Отзывы v1»)
 
 function sheet_() {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -74,7 +75,7 @@ function api_(method, payload) {
 const send_ = (chat, text, extra) => api_("sendMessage", Object.assign({ chat_id: chat, text: text }, extra || {}));
 
 function setWebhook() {
-  const url = ScriptApp.getService().getUrl();
+  const url = WEBAPP_URL; // не getService().getUrl(): из редактора он даёт тестовый адрес /dev, Telegram получает 401
   Logger.log(api_("setWebhook", { url: url, allowed_updates: ["message", "callback_query"] }).getContentText());
 }
 
@@ -137,4 +138,10 @@ function checkToken() {
   if (!r) { Logger.log("Нет свойства TELEGRAM_TOKEN"); return; }
   const j = JSON.parse(r.getContentText());
   Logger.log(j.ok ? "ok: @" + j.result.username : "Код неверный: " + j.description);
+}
+
+// Состояние связи с Telegram (без кода бота)
+function webhookInfo() {
+  const j = JSON.parse(api_("getWebhookInfo", {}).getContentText()).result;
+  Logger.log("url ok: " + (j.url === WEBAPP_URL) + ", ждут: " + j.pending_update_count + ", ошибка: " + (j.last_error_message || "нет"));
 }
