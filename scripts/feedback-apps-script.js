@@ -1,0 +1,131 @@
+// TaxiCheck · Отзывы с сайта и из Telegram-бота @TaxiCheckEU_bot
+// Одна Google-таблица, один скрипт, без сервера.
+//
+// Установка (один раз):
+// 1. Google-таблица → Расширения → Apps Script → вставить этот файл целиком.
+// 2. Настройки проекта (шестерёнка) → Свойства скрипта → добавить TELEGRAM_TOKEN = код от @BotFather.
+// 3. Начать развёртывание → Новое развёртывание → Веб-приложение. Запуск от имени: «Я», доступ: «Все».
+//    Скопировать адрес веб-приложения → в src/lib/data.js → FEEDBACK_URL.
+// 4. В редакторе выбрать функцию setWebhook → «Выполнить» (один раз).
+// 5. В Telegram написать боту /owner — бот запомнит владельца (только первый раз).
+//
+// Модерация: каждый новый отзыв приходит владельцу в Telegram с кнопками «Опубликовать» / «Удалить».
+// На сайте видны только опубликованные. В таблице можно вручную поменять статус: ok / pending / deleted.
+
+const SHEET = "Отзывы";
+const HEAD = ["ID", "Время", "Источник", "Раздел", "Где", "Сервис", "Когда", "Цена €", "Текст", "Язык", "Статус"];
+const P = PropertiesService.getScriptProperties();
+
+function sheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let s = ss.getSheetByName(SHEET);
+  if (!s) { s = ss.insertSheet(SHEET); s.appendRow(HEAD); s.setFrozenRows(1); }
+  return s;
+}
+const clean_ = (v, n) => { const t = String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n || 120); return /^[=+\-@]/.test(t) ? "'" + t : t; };
+const out_ = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+
+function add_(r) {
+  const id = Utilities.getUuid().slice(0, 8);
+  sheet_().appendRow([id, new Date(), r.src, clean_(r.scope, 40), clean_(r.where, 80), clean_(r.app, 60), clean_(r.when, 40),
+    r.price ? Number(String(r.price).replace(",", ".")) || "" : "", clean_(r.text, 1500), clean_(r.lang, 5), "pending"]);
+  notifyOwner_(id, r);
+  return id;
+}
+
+function setStatus_(id, st) {
+  const s = sheet_(), ids = s.getRange(2, 1, Math.max(s.getLastRow() - 1, 1), 1).getValues();
+  for (let i = 0; i < ids.length; i++) if (ids[i][0] === id) { s.getRange(i + 2, 11).setValue(st); return true; }
+  return false;
+}
+
+// ---- Сайт: список опубликованных
+function doGet(e) {
+  const scope = e && e.parameter && e.parameter.scope, s = sheet_(), n = s.getLastRow();
+  if (n < 2) return out_({ items: [] });
+  const items = s.getRange(2, 1, n - 1, 11).getValues()
+    .filter((r) => r[10] === "ok" && (!scope || r[3] === scope))
+    .slice(-200).reverse()
+    .map((r) => ({ d: r[1] instanceof Date ? r[1].toISOString().slice(0, 10) : "", where: r[4], app: r[5], when: r[6], price: r[7], text: r[8] }));
+  return out_({ items: items });
+}
+
+// ---- Сайт и Telegram: приём
+function doPost(e) {
+  let b = {};
+  try { b = JSON.parse(e.postData.contents || "{}"); } catch (x) { return out_({ ok: false }); }
+  if (b.update_id !== undefined) { tg_(b); return out_({ ok: true }); }
+  if (b.hp) return out_({ ok: true });                       // ловушка для ботов
+  if (!b.text || String(b.text).trim().length < 5) return out_({ ok: false, err: "short" });
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { add_({ src: "site", scope: b.scope, where: b.where, app: b.app, when: b.when, price: b.price, text: b.text, lang: b.lang }); }
+  finally { lock.releaseLock(); }
+  return out_({ ok: true });
+}
+
+// ---- Telegram
+function api_(method, payload) {
+  const token = P.getProperty("TELEGRAM_TOKEN");
+  if (!token) return null;
+  return UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/" + method,
+    { method: "post", contentType: "application/json", payload: JSON.stringify(payload), muteHttpExceptions: true });
+}
+const send_ = (chat, text, extra) => api_("sendMessage", Object.assign({ chat_id: chat, text: text }, extra || {}));
+
+function setWebhook() {
+  const url = ScriptApp.getService().getUrl();
+  Logger.log(api_("setWebhook", { url: url, allowed_updates: ["message", "callback_query"] }).getContentText());
+}
+
+function notifyOwner_(id, r) {
+  const owner = P.getProperty("OWNER_CHAT_ID");
+  if (!owner) return;
+  const t = "Новый отзыв (" + (r.src === "site" ? "сайт" : "Telegram") + ")\n" +
+    "Где: " + (r.where || "—") + "\nСервис: " + (r.app || "—") + "\nКогда: " + (r.when || "—") +
+    "\nЦена: " + (r.price ? r.price + " €" : "—") + "\n\n" + String(r.text).slice(0, 1500);
+  send_(owner, t, { reply_markup: { inline_keyboard: [[{ text: "✅ Опубликовать", callback_data: "ok:" + id }, { text: "🗑 Удалить", callback_data: "del:" + id }]] } });
+}
+
+const Q = {
+  ru: { hi: "Здравствуйте! Это TaxiCheck. Расскажите о поездке на такси — после проверки отзыв появится на taxicheck.eu.\nВ каком городе вы ехали?", app: "Каким сервисом? (такси, Uber, Bolt, FREE NOW, трансфер…)", when: "Когда это было? (например: март 2026)", price: "Сколько заплатили, в евро? Если не помните — напишите «-».", text: "Что произошло? Опишите поездку: маршрут, водитель, машина, что понравилось или нет.", done: "Спасибо! Отзыв отправлен на проверку.", again: "Чтобы оставить ещё один отзыв, отправьте /start" },
+  de: { hi: "Hallo! Hier ist TaxiCheck. Erzählen Sie von Ihrer Taxifahrt – nach Prüfung erscheint sie auf taxicheck.eu.\nIn welcher Stadt sind Sie gefahren?", app: "Mit welchem Dienst? (Taxi, Uber, Bolt, FREE NOW, Transfer…)", when: "Wann war das? (z. B. März 2026)", price: "Wie viel haben Sie bezahlt, in Euro? Wenn unbekannt: «-».", text: "Was ist passiert? Beschreiben Sie die Fahrt: Strecke, Fahrer, Auto, was gut oder schlecht war.", done: "Danke! Ihr Bericht wird geprüft.", again: "Für einen weiteren Bericht: /start" },
+  en: { hi: "Hello! This is TaxiCheck. Tell us about your taxi ride – after review it will appear on taxicheck.eu.\nWhich city did you ride in?", app: "Which service? (taxi, Uber, Bolt, FREE NOW, transfer…)", when: "When was it? (e.g. March 2026)", price: "How much did you pay, in euros? If you don't remember, send «-».", text: "What happened? Describe the ride: route, driver, car, what was good or bad.", done: "Thank you! Your review is waiting for approval.", again: "To leave another review, send /start" },
+};
+const STEPS = ["where", "app", "when", "price", "text"];
+
+function tg_(u) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("u" + u.update_id)) return;                 // Telegram может прислать одно и то же дважды
+  cache.put("u" + u.update_id, "1", 21600);
+
+  if (u.callback_query) {
+    const c = u.callback_query, owner = P.getProperty("OWNER_CHAT_ID");
+    if (String(c.from.id) !== owner) return;
+    const [act, id] = String(c.data).split(":");
+    const ok = setStatus_(id, act === "ok" ? "ok" : "deleted");
+    api_("answerCallbackQuery", { callback_query_id: c.id, text: ok ? (act === "ok" ? "Опубликовано" : "Удалено") : "Не найдено" });
+    api_("editMessageReplyMarkup", { chat_id: c.message.chat.id, message_id: c.message.message_id, reply_markup: { inline_keyboard: [[{ text: act === "ok" ? "✅ Опубликовано" : "🗑 Удалено", callback_data: "x" }]] } });
+    return;
+  }
+  const m = u.message;
+  if (!m || !m.text || m.chat.type !== "private") return;
+  const chat = String(m.chat.id), lc = String(m.from.language_code || "en").slice(0, 2);
+  const lang = Q[lc] ? lc : "en", q = Q[lang], key = "s" + chat;
+
+  if (m.text === "/owner") {
+    if (!P.getProperty("OWNER_CHAT_ID")) { P.setProperty("OWNER_CHAT_ID", chat); send_(chat, "Готово: вы владелец. Новые отзывы будут приходить сюда."); }
+    else send_(chat, P.getProperty("OWNER_CHAT_ID") === chat ? "Вы уже владелец." : q.again);
+    return;
+  }
+  if (m.text.indexOf("/start") === 0) { cache.put(key, JSON.stringify({ step: 0, lang: lang }), 3600); send_(chat, q.hi); return; }
+
+  const st = JSON.parse(cache.get(key) || "null");
+  if (!st) { send_(chat, q.again); return; }
+  st[STEPS[st.step]] = m.text === "-" ? "" : m.text;
+  st.step++;
+  if (st.step < STEPS.length) { cache.put(key, JSON.stringify(st), 3600); send_(chat, q[STEPS[st.step]]); return; }
+  cache.remove(key);
+  if (!st.text || st.text.trim().length < 5) { send_(chat, q.again); return; }
+  add_({ src: "telegram", scope: "tg", where: st.where, app: st.app, when: st.when, price: st.price, text: st.text, lang: st.lang });
+  send_(chat, q.done + "\n" + q.again);
+}

@@ -44,7 +44,10 @@ export const ROUTES = [
 // Номера диспетчерских — проверить перед публикацией
 // Включатели функций. Формы отзывов и советов, журнал таксиста — пока хранят данные только в браузере,
 // поэтому скрыты. Включить: поставить true (одна строка).
-export const FEATURES = { reviews: false, tips: false, journal: false };
+// Отзывы с сайта и Telegram-бота: адрес веб-приложения Google Apps Script (scripts/feedback-apps-script.js).
+// Пусто — форма отзывов скрыта.
+export const FEEDBACK_URL = "";
+export const FEATURES = { reviews: false, tips: Boolean(FEEDBACK_URL), journal: false };
 
 // Цены, которые посетители видели в приложениях. Адрес веб-приложения Google Apps Script (таблица владельца).
 // Пусто — форма скрыта. Код скрипта: scripts/google-apps-script.js
