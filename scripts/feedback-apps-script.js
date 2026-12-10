@@ -9,6 +9,7 @@
 // 4. В редакторе выбрать функцию setWebhook → «Выполнить» (один раз).
 // 5. В Telegram написать боту /owner — бот запомнит владельца (только первый раз).
 //
+// Доступ к /q/ (TaxiCheck Quota): новый пользователь → запрос владельцу с кнопками «Пустить» / «Заблокировать».
 // Модерация: каждый новый отзыв приходит владельцу в Telegram с кнопками «Опубликовать» / «Удалить».
 // На сайте видны только опубликованные. В таблице можно вручную поменять статус: ok / pending / deleted.
 
@@ -41,8 +42,46 @@ function setStatus_(id, st) {
   return false;
 }
 
+// ---- Доступ к приложению квоты (/q/)
+const ACC = "Доступ";
+function accSheet_() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let s = ss.getSheetByName(ACC);
+  if (!s) { s = ss.insertSheet(ACC); s.appendRow(["TG ID", "Имя", "Username", "Первый запрос", "Последний вход", "Статус"]); s.setFrozenRows(1); }
+  return s;
+}
+function accFind_(id) {
+  const s = accSheet_(), n = s.getLastRow();
+  if (n < 2) return null;
+  const ids = s.getRange(2, 1, n - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return { row: i + 2, status: s.getRange(i + 2, 6).getValue() };
+  return null;
+}
+function accRequest_(b) {
+  const id = String(b.tg_id || "").replace(/\D/g, "").slice(0, 20);
+  if (!id) return { status: "error" };
+  if (id === String(P.getProperty("OWNER_CHAT_ID"))) return { status: "ok" };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const s = accSheet_(), f = accFind_(id);
+    if (f) { s.getRange(f.row, 5).setValue(new Date()); return { status: f.status }; }
+    s.appendRow([id, clean_(b.name, 80), clean_(b.username, 40), new Date(), new Date(), "pending"]);
+  } finally { lock.releaseLock(); }
+  const owner = P.getProperty("OWNER_CHAT_ID");
+  if (owner) send_(owner, "Запрос доступа к приложению квоты\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—") + "\nTelegram ID: " + id,
+    { reply_markup: { inline_keyboard: [[{ text: "✅ Пустить", callback_data: "aok:" + id }, { text: "⛔ Заблокировать", callback_data: "ano:" + id }]] } });
+  return { status: "pending" };
+}
+function accSet_(id, st) {
+  const f = accFind_(id);
+  if (!f) return false;
+  accSheet_().getRange(f.row, 6).setValue(st);
+  return true;
+}
+
 // ---- Сайт: список опубликованных
 function doGet(e) {
+  if (e && e.parameter && e.parameter.access) { const f = accFind_(e.parameter.access); return out_({ status: String(e.parameter.access) === String(P.getProperty("OWNER_CHAT_ID")) ? "ok" : f ? f.status : "none" }); }
   const scope = e && e.parameter && e.parameter.scope, s = sheet_(), n = s.getLastRow();
   if (n < 2) return out_({ items: [] });
   const items = s.getRange(2, 1, n - 1, 11).getValues()
@@ -58,6 +97,7 @@ function doPost(e) {
   try { b = JSON.parse(e.postData.contents || "{}"); } catch (x) { return out_({ ok: false }); }
   if (b.update_id !== undefined) { try { tg_(b); } catch (x) { console.error(x); } return HtmlService.createHtmlOutput("ok"); } // HtmlService отвечает 200 без переадресации — иначе Telegram видит 302 и повторяет
   if (b.hp) return out_({ ok: true });                       // ловушка для ботов
+  if (b.type === "access") return out_(accRequest_(b));
   if (!b.text || String(b.text).trim().length < 5) return out_({ ok: false, err: "short" });
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try { add_({ src: "site", scope: b.scope, where: b.where, app: b.app, when: b.when, price: b.price, text: b.text, lang: b.lang }); }
@@ -104,6 +144,12 @@ function tg_(u) {
     const c = u.callback_query, owner = P.getProperty("OWNER_CHAT_ID");
     if (String(c.from.id) !== owner) return;
     const [act, id] = String(c.data).split(":");
+    if (act === "aok" || act === "ano") {
+      const done = accSet_(id, act === "aok" ? "ok" : "blocked");
+      api_("answerCallbackQuery", { callback_query_id: c.id, text: done ? (act === "aok" ? "Доступ открыт" : "Заблокирован") : "Не найдено" });
+      api_("editMessageReplyMarkup", { chat_id: c.message.chat.id, message_id: c.message.message_id, reply_markup: { inline_keyboard: [[{ text: act === "aok" ? "✅ Пущен" : "⛔ Заблокирован", callback_data: "x" }]] } });
+      return;
+    }
     const ok = setStatus_(id, act === "ok" ? "ok" : "deleted");
     api_("answerCallbackQuery", { callback_query_id: c.id, text: ok ? (act === "ok" ? "Опубликовано" : "Удалено") : "Не найдено" });
     api_("editMessageReplyMarkup", { chat_id: c.message.chat.id, message_id: c.message.message_id, reply_markup: { inline_keyboard: [[{ text: act === "ok" ? "✅ Опубликовано" : "🗑 Удалено", callback_data: "x" }]] } });

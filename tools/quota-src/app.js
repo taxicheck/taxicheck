@@ -5,6 +5,7 @@ import { T, LANGS, RTL } from "./i18n.js";
 const API_ID = 38382964;
 const API_HASH = "__API_HASH__";
 const BOT = "octopy_de_bot";
+const ACCESS_URL = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
 const ORDER_RE = /^\s*[≈~]?\s*\d+(?:[.,]\d{1,2})?\s*€\s*\|/;
 const LS = {
   get: (k, d = null) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
@@ -47,7 +48,7 @@ const weekKey = (ws) => `tq_done_${ws.getFullYear()}-${ws.getMonth() + 1}-${ws.g
 // ---------- UI helpers ----------
 const $ = (id) => document.getElementById(id);
 function show(id) {
-  ["screen-intro", "screen-phone", "screen-code", "screen-pass", "screen-main", "screen-loading"].forEach((s) => {
+  ["screen-intro", "screen-phone", "screen-code", "screen-pass", "screen-main", "screen-loading", "screen-wait", "screen-blocked"].forEach((s) => {
     $(s).hidden = s !== id;
   });
 }
@@ -167,12 +168,24 @@ function calc() {
   }
 }
 
+let me = null;
+async function checkAccess() {
+  if (!me) me = await client.getMe();
+  const body = { type: "access", tg_id: String(me.id), name: [me.firstName, me.lastName].filter(Boolean).join(" "), username: me.username || "" };
+  const r = await fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  return j.status;
+}
+
 async function openMain() {
+  err("");
+  show("screen-loading");
+  let st;
+  try { st = await checkAccess(); } catch (e) { err(t("err_access")); show("screen-wait"); return; }
+  if (st === "blocked") { show("screen-blocked"); try { await client.invoke(new Api.auth.LogOut()); } catch {} LS.del("tq_session"); return; }
+  if (st !== "ok") { show("screen-wait"); return; }
   show("screen-main");
-  try {
-    const me = await client.getMe();
-    $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ");
-  } catch {}
+  $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ");
   await refresh();
 }
 
@@ -180,6 +193,7 @@ async function logout() {
   try { if (client) await client.invoke(new Api.auth.LogOut()); } catch {}
   LS.del("tq_session");
   lastReport = null;
+  me = null;
   $("in-done").value = "";
   show("screen-intro");
 }
@@ -195,6 +209,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-start").onclick = login;
   $("btn-refresh").onclick = refresh;
   $("btn-logout").onclick = logout;
+  $("btn-check").onclick = openMain;
+  $("btn-logout2").onclick = logout;
   $("in-done").oninput = calc;
   if (LS.get("tq_session")) {
     show("screen-loading");

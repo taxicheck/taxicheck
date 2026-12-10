@@ -6,6 +6,10 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    wait: "Запрос на доступ отправлен владельцу приложения. Когда он подтвердит, нажмите «Проверить».",
+    check: "Проверить",
+    blocked: "Доступ к приложению закрыт владельцем.",
+    err_access: "Не удалось проверить доступ. Попробуйте ещё раз.",
     title: "Квота Uber",
     sub: "Счётчик принятых заказов из Octopy",
     intro1: "Приложение само считает, сколько заказов вы приняли за неделю Uber (с понедельника 04:00) по сообщениям бота Octopy. Вы вводите число выполненных из Uber Driver и сразу видите квоту и запас до 50 %.",
@@ -34,6 +38,10 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    wait: "Die Zugriffsanfrage wurde an den Inhaber der App gesendet. Sobald er bestätigt, tippe auf „Prüfen“.",
+    check: "Prüfen",
+    blocked: "Der Zugriff wurde vom Inhaber gesperrt.",
+    err_access: "Zugriff konnte nicht geprüft werden. Bitte erneut versuchen.",
     title: "Uber-Quote",
     sub: "Zähler für angenommene Aufträge aus Octopy",
     intro1: "Die App zählt automatisch, wie viele Aufträge du in der Uber-Woche (ab Montag 04:00) laut den Nachrichten des Octopy-Bots angenommen hast. Du gibst die Zahl der durchgeführten Fahrten aus der Uber-Driver-App ein und siehst sofort deine Quote und deinen Puffer bis 50 %.",
@@ -62,6 +70,10 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    wait: "Your access request has been sent to the app owner. Once approved, tap “Check”.",
+    check: "Check",
+    blocked: "Access has been blocked by the owner.",
+    err_access: "Could not check access. Please try again.",
     title: "Uber Quota",
     sub: "Counter for accepted Octopy orders",
     intro1: "The app automatically counts how many orders you accepted in the Uber week (from Monday 04:00) based on the Octopy bot's messages. Enter the number of completed trips from the Uber Driver app and instantly see your quota and buffer to 50 %.",
@@ -90,6 +102,10 @@ export const T = {
     err_nobot: "No chat with the Octopy bot found in this Telegram account.",
   },
   tr: {
+    wait: "Erişim isteğin uygulama sahibine gönderildi. Onaylandığında „Kontrol et“e dokun.",
+    check: "Kontrol et",
+    blocked: "Erişim sahibi tarafından engellendi.",
+    err_access: "Erişim kontrol edilemedi. Lütfen tekrar dene.",
     title: "Uber Kotası",
     sub: "Octopy'den kabul edilen sipariş sayacı",
     intro1: "Uygulama, Octopy botunun mesajlarına göre Uber haftasında (pazartesi 04:00'ten itibaren) kaç sipariş kabul ettiğini otomatik olarak sayar. Uber Driver'daki tamamlanan yolculuk sayısını gir, kotanı ve %50'ye kadar payını hemen gör.",
@@ -118,6 +134,10 @@ export const T = {
     err_nobot: "Bu Telegram hesabında Octopy botuyla sohbet bulunamadı.",
   },
   ar: {
+    wait: "تم إرسال طلب الوصول إلى مالك التطبيق. بعد الموافقة اضغط «تحقق».",
+    check: "تحقق",
+    blocked: "قام المالك بحظر الوصول.",
+    err_access: "تعذّر التحقق من الوصول. حاول مرة أخرى.",
     title: "حصة أوبر",
     sub: "عدّاد الطلبات المقبولة من Octopy",
     intro1: "يحسب التطبيق تلقائيًا عدد الطلبات التي قبلتها خلال أسبوع أوبر (من الاثنين الساعة 04:00) حسب رسائل بوت Octopy. أدخل عدد الرحلات المنجزة من تطبيق Uber Driver وشاهد فورًا نسبتك والهامش المتبقي حتى 50 %.",
@@ -146,6 +166,10 @@ export const T = {
     err_nobot: "لم يتم العثور على محادثة مع بوت Octopy في حساب تيليجرام هذا.",
   },
   uk: {
+    wait: "Запит на доступ надіслано власнику застосунку. Коли він підтвердить, натисніть «Перевірити».",
+    check: "Перевірити",
+    blocked: "Доступ закрито власником.",
+    err_access: "Не вдалося перевірити доступ. Спробуйте ще раз.",
     title: "Квота Uber",
     sub: "Лічильник прийнятих замовлень з Octopy",
     intro1: "Застосунок сам рахує, скільки замовлень ви прийняли за тиждень Uber (з понеділка 04:00) за повідомленнями бота Octopy. Ви вводите кількість виконаних поїздок з Uber Driver і одразу бачите квоту та запас до 50 %.",
@@ -174,6 +198,10 @@ export const T = {
     err_nobot: "Чат із ботом Octopy не знайдено в цьому акаунті Telegram.",
   },
   ro: {
+    wait: "Cererea de acces a fost trimisă proprietarului aplicației. După aprobare, apasă „Verifică”.",
+    check: "Verifică",
+    blocked: "Accesul a fost blocat de proprietar.",
+    err_access: "Accesul nu a putut fi verificat. Încearcă din nou.",
     title: "Cota Uber",
     sub: "Contor pentru comenzile acceptate din Octopy",
     intro1: "Aplicația numără automat câte comenzi ai acceptat în săptămâna Uber (de luni, ora 04:00) după mesajele botului Octopy. Introduci numărul de curse efectuate din Uber Driver și vezi imediat cota și rezerva până la 50 %.",
@@ -202,6 +230,10 @@ export const T = {
     err_nobot: "Nu s-a găsit niciun chat cu botul Octopy în acest cont Telegram.",
   },
   pl: {
+    wait: "Prośba o dostęp została wysłana do właściciela aplikacji. Po zatwierdzeniu naciśnij „Sprawdź”.",
+    check: "Sprawdź",
+    blocked: "Właściciel zablokował dostęp.",
+    err_access: "Nie udało się sprawdzić dostępu. Spróbuj ponownie.",
     title: "Wskaźnik Uber",
     sub: "Licznik przyjętych zleceń z Octopy",
     intro1: "Aplikacja sama liczy, ile zleceń przyjąłeś w tygodniu Uber (od poniedziałku 04:00) na podstawie wiadomości bota Octopy. Wpisujesz liczbę wykonanych kursów z Uber Driver i od razu widzisz wskaźnik oraz zapas do 50 %.",
@@ -230,6 +262,10 @@ export const T = {
     err_nobot: "Nie znaleziono czatu z botem Octopy na tym koncie Telegram.",
   },
   sq: {
+    wait: "Kërkesa për qasje iu dërgua pronarit të aplikacionit. Pasi ta miratojë, shtyp „Kontrollo“.",
+    check: "Kontrollo",
+    blocked: "Qasja është bllokuar nga pronari.",
+    err_access: "Qasja nuk u kontrollua dot. Provo përsëri.",
     title: "Kuota e Uber",
     sub: "Numërues i porosive të pranuara nga Octopy",
     intro1: "Aplikacioni numëron vetë sa porosi ke pranuar në javën e Uber (nga e hëna ora 04:00) sipas mesazheve të botit Octopy. Shkruan numrin e udhëtimeve të kryera nga Uber Driver dhe sheh menjëherë kuotën dhe rezervën deri në 50 %.",
