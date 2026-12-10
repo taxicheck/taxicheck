@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1b2d">
+<title>TaxiCheck Quota — Fuhrpark</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root { --bg:#0f1b2d; --card:#17263d; --text:#eef3fa; --muted:#9fb0c7; --accent:#f5c518; --ok:#2fbf71; --warn:#f0a020; --bad:#e5484d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding:max(16px,env(safe-area-inset-top)) 16px 24px; }
+  .wrap { max-width:720px; margin:0 auto; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+  h1 { font-size:22px; margin:0; } h1 span { color:var(--accent); }
+  .sub { color:var(--muted); font-size:14px; margin:2px 0 0; }
+  select, button { font-size:14px; border-radius:10px; }
+  select { background:var(--card); color:var(--text); border:1px solid #2c4060; padding:8px; }
+  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .name { font-weight:700; font-size:17px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .pct { font-size:26px; font-weight:800; }
+  .ok .pct { color:var(--ok); } .warn .pct { color:var(--warn); } .bad .pct { color:var(--bad); } .none .pct { color:var(--muted); }
+  .card.ok { border-inline-start:6px solid var(--ok); } .card.warn { border-inline-start:6px solid var(--warn); } .card.bad { border-inline-start:6px solid var(--bad); } .card.none { border-inline-start:6px solid #2c4060; }
+  .btns { display:flex; gap:8px; margin-top:10px; }
+  .btns button { flex:1; padding:10px; border:0; font-weight:600; }
+  .allow { background:var(--ok); color:#06210f; } .block { background:transparent; color:var(--bad); border:1px solid var(--bad) !important; }
+  h2 { font-size:15px; color:var(--muted); margin:18px 0 8px; font-weight:600; }
+  #err { background:#3a1517; color:#ffd6d6; padding:12px; border-radius:12px; margin-bottom:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>TaxiCheck <span id="t_title"></span></h1><p class="sub" id="fleet"></p></div>
+    <select id="lang"><option value="de">Deutsch</option><option value="ru">Русский</option><option value="en">English</option></select>
+  </header>
+  <div id="err" hidden></div>
+  <p class="muted" id="upd"></p>
+  <div id="list"></div>
+</div>
+<script>
+const URL_ = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
+const T = {
+  de: { title:"Fahrer-Quoten", pending:"Wartet auf Freigabe", drivers:"Fahrer", blocked:"Gesperrt", acc:"Angenommen", done:"Durchgeführt", reserve:"Puffer {n}", below:"{n} Fahrten fehlen bis 50 %", nodata:"Diese Woche noch keine Daten", allow:"Freigeben", block:"Sperren", unblock:"Wieder freigeben", upd:"Aktualisiert {d} · automatisch jede Minute", bad:"Link ungültig. Bitte den vollständigen Link aus Telegram öffnen.", none:"Noch keine Fahrer. Gib ihnen den Firmencode {c} und den App-Link.", nodone:"Durchgeführt nicht eingetragen", consent:"Einwilligung erteilt", last:"zuletzt {d}" },
+  ru: { title:"Квоты водителей", pending:"Ждут разрешения", drivers:"Водители", blocked:"Заблокированы", acc:"Принято", done:"Выполнено", reserve:"Запас {n}", below:"До 50 % не хватает {n} поездок", nodata:"На этой неделе данных пока нет", allow:"Пустить", block:"Заблокировать", unblock:"Разблокировать", upd:"Обновлено {d} · само обновляется раз в минуту", bad:"Ссылка неверная. Откройте полную ссылку из Telegram.", none:"Водителей пока нет. Дайте им код фирмы {c} и ссылку на приложение.", nodone:"Выполненные не вписаны", consent:"Согласие дано", last:"последний раз {d}" },
+  en: { title:"Driver quotas", pending:"Waiting for approval", drivers:"Drivers", blocked:"Blocked", acc:"Accepted", done:"Completed", reserve:"Buffer {n}", below:"{n} trips short of 50 %", nodata:"No data this week yet", allow:"Allow", block:"Block", unblock:"Unblock", upd:"Updated {d} · refreshes every minute", bad:"Invalid link. Please open the full link from Telegram.", none:"No drivers yet. Give them the company code {c} and the app link.", nodone:"Completed not entered", consent:"Consent given", last:"last {d}" },
+};
+let lang = (()=>{ try { const s = localStorage.getItem("tqf_lang"); if (T[s]) return s; } catch {} const c=(navigator.language||"de").slice(0,2); return T[c]?c:"de"; })();
+const t = (k, v={}) => (T[lang][k]||T.en[k]).replace(/\{(\w+)\}/g, (_,x)=>v[x]??"");
+const [CODE, KEY] = decodeURIComponent(location.hash.slice(1)).split(":");
+let data = null;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (d) => new Intl.DateTimeFormat(lang, { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }).format(d);
+function weekKey() { const d = new Date(Date.now() - 4*3600e3), dow = (d.getDay()+6)%7, m = new Date(d.getFullYear(), d.getMonth(), d.getDate()-dow); return `${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,"0")}-${String(m.getDate()).padStart(2,"0")}`; }
+async function post(body) { const r = await fetch(URL_, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ code: CODE, key: KEY }, body)) }); return r.json(); }
+async function load() {
+  if (!CODE || !KEY) { showErr(t("bad")); return; }
+  try { data = await post({ type:"fleet_list" }); } catch (e) { showErr(String(e)); return; }
+  if (!data.ok) { showErr(t("bad")); return; }
+  document.getElementById("err").hidden = true;
+  render();
+}
+function showErr(m) { const e = document.getElementById("err"); e.textContent = m; e.hidden = false; }
+function card(d) {
+  const wk = weekKey(), cur = d.week === wk && d.accepted != null;
+  let cls = "none", big = "–", line = t("nodata");
+  if (cur) {
+    const acc = Number(d.accepted), done = d.done === "" || d.done == null ? null : Number(d.done);
+    if (done == null) { line = `${t("acc")}: ${acc} · ${t("nodone")}`; }
+    else if (acc > 0) {
+      const pct = 100*done/acc, r = 2*done - acc;
+      cls = r < 0 ? "bad" : r <= 3 ? "warn" : "ok";
+      big = new Intl.NumberFormat(lang, { maximumFractionDigits:1 }).format(pct) + " %";
+      line = `${t("acc")}: ${acc} · ${t("done")}: ${done} · ${r >= 0 ? t("reserve",{n:r}) : t("below",{n:-r})}`;
+    } else { line = `${t("acc")}: 0`; }
+  }
+  const at = d.at ? t("last", { d: fmt(new Date(d.at)) }) : "";
+  let btns = "";
+  if (d.status === "pending") btns = `<div class="btns"><button class="allow" data-id="${esc(d.id)}" data-st="ok">${t("allow")}</button><button class="block" data-id="${esc(d.id)}" data-st="blocked">${t("block")}</button></div>`;
+  else if (d.status === "ok") btns = `<div class="btns"><button class="block" data-id="${esc(d.id)}" data-st="blocked">${t("block")}</button></div>`;
+  else btns = `<div class="btns"><button class="allow" data-id="${esc(d.id)}" data-st="ok">${t("unblock")}</button></div>`;
+  return `<div class="card ${d.status==="ok"?cls:"none"}"><div class="row"><div><div class="name">${esc(d.name||"—")}</div><div class="muted">${d.username?"@"+esc(d.username)+" · ":""}${d.consent?t("consent"):""}</div></div>${d.status==="ok"?`<div class="pct">${big}</div>`:""}</div>${d.status==="ok"?`<div class="muted" style="margin-top:6px">${line}${at?" · "+at:""}</div>`:""}${btns}</div>`;
+}
+function render() {
+  document.documentElement.lang = lang;
+  document.getElementById("t_title").textContent = t("title");
+  document.getElementById("lang").value = lang;
+  if (!data) return;
+  document.getElementById("fleet").textContent = data.name + " · " + CODE;
+  document.getElementById("upd").textContent = t("upd", { d: fmt(new Date()) });
+  const order = { bad:0, warn:1, none:2, ok:3 };
+  const groups = [["pending", t("pending")], ["ok", t("drivers")], ["blocked", t("blocked")]];
+  let html = "";
+  for (const [st, title] of groups) {
+    const items = data.drivers.filter(d => d.status === st);
+    if (!items.length) continue;
+    html += `<h2>${title} (${items.length})</h2>` + items.map(card).join("");
+  }
+  if (!data.drivers.length) html = `<div class="card">${esc(t("none",{c:CODE}))}</div>`;
+  const list = document.getElementById("list");
+  list.innerHTML = html;
+  list.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => { b.disabled = true; await post({ type:"fleet_set", tg_id:b.dataset.id, status:b.dataset.st }); load(); });
+}
+document.getElementById("lang").onchange = (e) => { lang = e.target.value; try { localStorage.setItem("tqf_lang", lang); } catch {} render(); };
+render(); load(); setInterval(load, 60000);
+</script>
+</body>
+</html>

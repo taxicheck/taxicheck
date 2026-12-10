@@ -77,8 +77,16 @@ function makeClient() {
   });
 }
 
+function saveFleet() {
+  const code = ($("in-fleet").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code && !$("in-consent").checked) { err(t("need_consent")); return false; }
+  if (code) { LS.set("tq_fleet", code); LS.set("tq_consent", "1"); } else { LS.del("tq_fleet"); }
+  return true;
+}
+
 async function login() {
   err("");
+  if (!saveFleet()) return;
   client = makeClient();
   show("screen-phone");
   try {
@@ -148,7 +156,20 @@ function renderReport(r) {
   calc();
 }
 
+function sendReport() {
+  const fleet = LS.get("tq_fleet");
+  if (!fleet || !lastReport || !me) return;
+  clearTimeout(reportTimer);
+  reportTimer = setTimeout(() => {
+    const d = parseInt($("in-done").value, 10), ws = lastReport.since;
+    const body = { type: "report", tg_id: String(me.id), fleet, week: `${ws.getFullYear()}-${String(ws.getMonth() + 1).padStart(2, "0")}-${String(ws.getDate()).padStart(2, "0")}`,
+      accepted: lastReport.total, done: isNaN(d) ? "" : d, per: lastReport.perDay };
+    fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).catch(() => {});
+  }, 1500);
+}
+
 function calc() {
+  sendReport();
   const box = $("result");
   const done = parseInt($("in-done").value, 10);
   if (!lastReport) return;
@@ -169,11 +190,14 @@ function calc() {
 }
 
 let me = null;
+let fleetName = "";
+let reportTimer = null;
 async function checkAccess() {
   if (!me) me = await client.getMe();
-  const body = { type: "access", tg_id: String(me.id), name: [me.firstName, me.lastName].filter(Boolean).join(" "), username: me.username || "" };
+  const body = { type: "access", tg_id: String(me.id), name: [me.firstName, me.lastName].filter(Boolean).join(" "), username: me.username || "", fleet: LS.get("tq_fleet") || "", consent: LS.get("tq_consent") === "1" };
   const r = await fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
   const j = await r.json();
+  fleetName = j.fleet || "";
   return j.status;
 }
 
@@ -182,10 +206,11 @@ async function openMain() {
   show("screen-loading");
   let st;
   try { st = await checkAccess(); } catch (e) { err(t("err_access")); show("screen-wait"); return; }
+  if (st === "nofleet") { LS.del("tq_fleet"); err(t("err_nofleet")); show("screen-intro"); return; }
   if (st === "blocked") { show("screen-blocked"); try { await client.invoke(new Api.auth.LogOut()); } catch {} LS.del("tq_session"); return; }
   if (st !== "ok") { show("screen-wait"); return; }
   show("screen-main");
-  $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ");
+  $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");
   await refresh();
 }
 
@@ -207,6 +232,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   sel.onchange = () => { lang = sel.value; LS.set("tq_lang", lang); applyLang(); };
   applyLang();
   $("btn-start").onclick = login;
+  if (LS.get("tq_fleet")) { $("in-fleet").value = LS.get("tq_fleet"); $("in-consent").checked = LS.get("tq_consent") === "1"; }
   $("btn-refresh").onclick = refresh;
   $("btn-logout").onclick = logout;
   $("btn-check").onclick = openMain;

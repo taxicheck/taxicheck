@@ -60,6 +60,7 @@ function accFind_(id) {
 function accRequest_(b) {
   const id = String(b.tg_id || "").replace(/\D/g, "").slice(0, 20);
   if (!id) return { status: "error" };
+  if (b.fleet) return fleetJoin_(b, id);
   if (id === String(P.getProperty("OWNER_CHAT_ID"))) return { status: "ok" };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -77,6 +78,84 @@ function accSet_(id, st) {
   if (!f) return false;
   accSheet_().getRange(f.row, 6).setValue(st);
   return true;
+}
+
+// ---- Фирмы (версия для автопарков): хозяин видит квоты своих водителей
+function sh_(name, head) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let s = ss.getSheetByName(name);
+  if (!s) { s = ss.insertSheet(name); s.appendRow(head); s.setFrozenRows(1); }
+  return s;
+}
+const fleetsSh_ = () => sh_("Фирмы", ["Код", "Название", "Ключ владельца", "Владелец TG", "Создано"]);
+const driversSh_ = () => sh_("Водители", ["TG ID", "Фирма", "Имя", "Username", "Статус", "Согласие", "Создано"]);
+const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено"]);
+function rows_(s) { const n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, s.getLastColumn()).getValues(); }
+function fleet_(code) {
+  code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const r = rows_(fleetsSh_());
+  for (let i = 0; i < r.length; i++) if (r[i][0] === code) return { row: i + 2, code: code, name: r[i][1], key: r[i][2], owner: String(r[i][3] || "") };
+  return null;
+}
+function fleetAuth_(b) { const f = fleet_(b.code); return f && String(b.key) === String(f.key) ? f : null; }
+function driver_(id, code) {
+  const r = rows_(driversSh_());
+  for (let i = 0; i < r.length; i++) if (String(r[i][0]) === String(id) && r[i][1] === code) return { row: i + 2, status: r[i][4] };
+  return null;
+}
+function rnd_(n, abc) { let o = ""; for (let i = 0; i < n; i++) o += abc[Math.floor(Math.random() * abc.length)]; return o; }
+function fleetCreate_(name) {
+  const code = rnd_(6, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"), key = rnd_(20, "abcdefghijkmnpqrstuvwxyz23456789");
+  fleetsSh_().appendRow([code, clean_(name, 80), key, "", new Date()]);
+  return { code: code, key: key };
+}
+function fleetJoin_(b, id) {
+  const f = fleet_(b.fleet);
+  if (!f) return { status: "nofleet" };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const d = driver_(id, f.code);
+    if (d) return { status: d.status, fleet: f.name };
+    driversSh_().appendRow([id, f.code, clean_(b.name, 80), clean_(b.username, 40), "pending", b.consent ? new Date() : "", new Date()]);
+  } finally { lock.releaseLock(); }
+  if (f.owner) send_(f.owner, "Новый водитель просит доступ к «" + f.name + "»\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—"),
+    { reply_markup: { inline_keyboard: [[{ text: "✅ Пустить", callback_data: "fok:" + f.code + ":" + id }, { text: "⛔ Заблокировать", callback_data: "fno:" + f.code + ":" + id }]] } });
+  return { status: "pending", fleet: f.name };
+}
+function fleetSetDriver_(code, id, st) {
+  const d = driver_(id, code);
+  if (!d) return false;
+  driversSh_().getRange(d.row, 5).setValue(st);
+  return true;
+}
+function report_(b) {
+  const id = String(b.tg_id || "").replace(/\D/g, ""), f = fleet_(b.fleet);
+  if (!id || !f) return { ok: false };
+  const d = driver_(id, f.code);
+  if (!d || d.status !== "ok") return { ok: false, status: d ? d.status : "none" };
+  const week = clean_(b.week, 20), acc = Math.max(0, Math.min(5000, Number(b.accepted) || 0));
+  const done = b.done === "" || b.done == null ? "" : Math.max(0, Math.min(5000, Number(b.done) || 0));
+  const per = clean_(JSON.stringify(b.per || []).slice(0, 400), 400);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const s = quotasSh_(), r = rows_(s);
+    for (let i = 0; i < r.length; i++) if (String(r[i][0]) === id && r[i][1] === f.code && r[i][2] === week) {
+      s.getRange(i + 2, 4, 1, 4).setValues([[acc, done, per, new Date()]]); return { ok: true };
+    }
+    s.appendRow([id, f.code, week, acc, done, per, new Date()]);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function fleetList_(b) {
+  const f = fleetAuth_(b);
+  if (!f) return { ok: false };
+  const ds = rows_(driversSh_()).filter((r) => r[1] === f.code), qs = rows_(quotasSh_()).filter((r) => r[1] === f.code);
+  const out = ds.map((r) => {
+    const mine = qs.filter((q) => String(q[0]) === String(r[0])).sort((a, c) => (a[6] < c[6] ? 1 : -1))[0];
+    return { id: String(r[0]), name: r[2], username: r[3], status: r[4], consent: !!r[5],
+      week: mine ? mine[2] : "", accepted: mine ? mine[3] : null, done: mine ? mine[4] : null, per: mine ? mine[5] : "", at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
+  });
+  return { ok: true, name: f.name, drivers: out };
 }
 
 // ---- Сайт: список опубликованных
@@ -98,6 +177,9 @@ function doPost(e) {
   if (b.update_id !== undefined) { try { tg_(b); } catch (x) { console.error(x); } return HtmlService.createHtmlOutput("ok"); } // HtmlService отвечает 200 без переадресации — иначе Telegram видит 302 и повторяет
   if (b.hp) return out_({ ok: true });                       // ловушка для ботов
   if (b.type === "access") return out_(accRequest_(b));
+  if (b.type === "report") return out_(report_(b));
+  if (b.type === "fleet_list") return out_(fleetList_(b));
+  if (b.type === "fleet_set") { const f = fleetAuth_(b); return out_({ ok: !!f && fleetSetDriver_(f.code, String(b.tg_id), b.status === "ok" ? "ok" : "blocked") }); }
   if (!b.text || String(b.text).trim().length < 5) return out_({ ok: false, err: "short" });
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try { add_({ src: "site", scope: b.scope, where: b.where, app: b.app, when: b.when, price: b.price, text: b.text, lang: b.lang }); }
@@ -142,6 +224,15 @@ function tg_(u) {
 
   if (u.callback_query) {
     const c = u.callback_query, owner = P.getProperty("OWNER_CHAT_ID");
+    const cp = String(c.data).split(":");
+    if (cp[0] === "fok" || cp[0] === "fno") {
+      const f = fleet_(cp[1]);
+      if (!f || String(c.from.id) !== f.owner) return;
+      const done = fleetSetDriver_(f.code, cp[2], cp[0] === "fok" ? "ok" : "blocked");
+      api_("answerCallbackQuery", { callback_query_id: c.id, text: done ? "Готово" : "Не найдено" });
+      api_("editMessageReplyMarkup", { chat_id: c.message.chat.id, message_id: c.message.message_id, reply_markup: { inline_keyboard: [[{ text: cp[0] === "fok" ? "✅ Пущен" : "⛔ Заблокирован", callback_data: "x" }]] } });
+      return;
+    }
     if (String(c.from.id) !== owner) return;
     const [act, id] = String(c.data).split(":");
     if (act === "aok" || act === "ano") {
@@ -163,6 +254,19 @@ function tg_(u) {
   if (m.text === "/owner") {
     if (!P.getProperty("OWNER_CHAT_ID")) { P.setProperty("OWNER_CHAT_ID", chat); send_(chat, "Готово: вы владелец. Новые отзывы будут приходить сюда."); }
     else send_(chat, P.getProperty("OWNER_CHAT_ID") === chat ? "Вы уже владелец." : q.again);
+    return;
+  }
+  if (m.text.indexOf("/fleet ") === 0 && chat === String(P.getProperty("OWNER_CHAT_ID"))) {
+    const name = m.text.slice(7).trim(), f = fleetCreate_(name);
+    send_(chat, "Фирма «" + name + "» создана.\n\nКод для водителей: " + f.code +
+      "\n\nСсылка для хозяина (никому больше не давать):\nhttps://taxicheck.eu/q/fleet/#" + f.code + ":" + f.key +
+      "\n\nЧтобы хозяину приходили запросы водителей, пусть он напишет этому боту:\n/boss " + f.code + "-" + f.key);
+    return;
+  }
+  if (m.text.indexOf("/boss ") === 0) {
+    const pr = m.text.slice(6).trim().split("-"), f = fleet_(pr[0]);
+    if (f && pr[1] === String(f.key)) { fleetsSh_().getRange(f.row, 4).setValue(chat); send_(chat, "Готово: запросы водителей фирмы «" + f.name + "» будут приходить сюда."); }
+    else send_(chat, "Код не подошёл.");
     return;
   }
   if (m.text.indexOf("/start") === 0) { cache.put(key, JSON.stringify({ step: 0, lang: lang }), 3600); send_(chat, q.hi); return; }
