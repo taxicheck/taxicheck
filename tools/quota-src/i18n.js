@@ -6,6 +6,8 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    demo_banner: "ДЕМО: данные примерные, вход ненастоящий.",
+    demo_hint: "В демо подойдут любой номер и любой код.",
     wait: "Запрос на доступ отправлен владельцу приложения. Когда он подтвердит, нажмите «Проверить».",
     check: "Проверить",
     blocked: "Доступ к приложению закрыт владельцем.",
@@ -38,6 +40,8 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    demo_banner: "DEMO: Beispieldaten, Anmeldung nur simuliert.",
+    demo_hint: "In der Demo funktionieren jede Nummer und jeder Code.",
     wait: "Die Zugriffsanfrage wurde an den Inhaber der App gesendet. Sobald er bestätigt, tippe auf „Prüfen“.",
     check: "Prüfen",
     blocked: "Der Zugriff wurde vom Inhaber gesperrt.",
@@ -70,6 +74,8 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    demo_banner: "DEMO: sample data, login is simulated.",
+    demo_hint: "In the demo any number and any code will work.",
     wait: "Your access request has been sent to the app owner. Once approved, tap “Check”.",
     check: "Check",
     blocked: "Access has been blocked by the owner.",
@@ -102,6 +108,8 @@ export const T = {
     err_nobot: "No chat with the Octopy bot found in this Telegram account.",
   },
   tr: {
+    demo_banner: "DEMO: örnek veriler, giriş gerçek değil.",
+    demo_hint: "Demoda her numara ve her kod çalışır.",
     wait: "Erişim isteğin uygulama sahibine gönderildi. Onaylandığında „Kontrol et“e dokun.",
     check: "Kontrol et",
     blocked: "Erişim sahibi tarafından engellendi.",
@@ -134,6 +142,8 @@ export const T = {
     err_nobot: "Bu Telegram hesabında Octopy botuyla sohbet bulunamadı.",
   },
   ar: {
+    demo_banner: "عرض تجريبي: بيانات نموذجية وتسجيل دخول غير حقيقي.",
+    demo_hint: "في العرض التجريبي يعمل أي رقم وأي رمز.",
     wait: "تم إرسال طلب الوصول إلى مالك التطبيق. بعد الموافقة اضغط «تحقق».",
     check: "تحقق",
     blocked: "قام المالك بحظر الوصول.",
@@ -166,6 +176,8 @@ export const T = {
     err_nobot: "لم يتم العثور على محادثة مع بوت Octopy في حساب تيليجرام هذا.",
   },
   uk: {
+    demo_banner: "ДЕМО: дані приблизні, вхід несправжній.",
+    demo_hint: "У демо підійдуть будь-який номер і будь-який код.",
     wait: "Запит на доступ надіслано власнику застосунку. Коли він підтвердить, натисніть «Перевірити».",
     check: "Перевірити",
     blocked: "Доступ закрито власником.",
@@ -198,6 +210,8 @@ export const T = {
     err_nobot: "Чат із ботом Octopy не знайдено в цьому акаунті Telegram.",
   },
   ro: {
+    demo_banner: "DEMO: date de exemplu, autentificarea este simulată.",
+    demo_hint: "În demo funcționează orice număr și orice cod.",
     wait: "Cererea de acces a fost trimisă proprietarului aplicației. După aprobare, apasă „Verifică”.",
     check: "Verifică",
     blocked: "Accesul a fost blocat de proprietar.",
@@ -230,6 +244,8 @@ export const T = {
     err_nobot: "Nu s-a găsit niciun chat cu botul Octopy în acest cont Telegram.",
   },
   pl: {
+    demo_banner: "DEMO: przykładowe dane, logowanie symulowane.",
+    demo_hint: "W wersji demo zadziała dowolny numer i dowolny kod.",
     wait: "Prośba o dostęp została wysłana do właściciela aplikacji. Po zatwierdzeniu naciśnij „Sprawdź”.",
     check: "Sprawdź",
     blocked: "Właściciel zablokował dostęp.",
@@ -262,6 +278,8 @@ export const T = {
     err_nobot: "Nie znaleziono czatu z botem Octopy na tym koncie Telegram.",
   },
   sq: {
+    demo_banner: "DEMO: të dhëna shembull, hyrja është e simuluar.",
+    demo_hint: "Në demo funksionon çdo numër dhe çdo kod.",
     wait: "Kërkesa për qasje iu dërgua pronarit të aplikacionit. Pasi ta miratojë, shtyp „Kontrollo“.",
     check: "Kontrollo",
     blocked: "Qasja është bllokuar nga pronari.",
