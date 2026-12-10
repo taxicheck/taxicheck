@@ -238,6 +238,11 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-check").onclick = openMain;
   $("btn-logout2").onclick = logout;
   $("in-done").oninput = calc;
+  // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
+  try {
+    const pf = (new URLSearchParams(location.search).get("f") || (location.hash.match(/[#&]f=([^&]+)/) || [])[1] || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (pf) { $("in-fleet").value = pf; LS.set("tq_fleet", pf); }
+  } catch {}
   if (LS.get("tq_session")) {
     show("screen-loading");
     client = makeClient();
