@@ -207,7 +207,7 @@ async function openMain() {
   let st;
   try { st = await checkAccess(); } catch (e) { err(t("err_access")); show("screen-wait"); return; }
   if (st === "nofleet") { LS.del("tq_fleet"); err(t("err_nofleet")); show("screen-intro"); return; }
-  if (st === "blocked") { show("screen-blocked"); try { await client.invoke(new Api.auth.LogOut()); } catch {} LS.del("tq_session"); return; }
+  if (st === "blocked" || st === "killed") { show("screen-blocked"); try { await client.invoke(new Api.auth.LogOut()); } catch {} LS.del("tq_session"); return; }
   if (st !== "ok") { show("screen-wait"); return; }
   show("screen-main");
   $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");

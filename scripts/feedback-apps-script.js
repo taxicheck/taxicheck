@@ -60,12 +60,17 @@ function accFind_(id) {
 function accRequest_(b) {
   const id = String(b.tg_id || "").replace(/\D/g, "").slice(0, 20);
   if (!id) return { status: "error" };
+  if (killed_()) return { status: "killed" };
   if (b.fleet) return fleetJoin_(b, id);
   if (id === String(P.getProperty("OWNER_CHAT_ID"))) return { status: "ok" };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const s = accSheet_(), f = accFind_(id);
-    if (f) { s.getRange(f.row, 5).setValue(new Date()); return { status: f.status }; }
+    if (f) {
+      s.getRange(f.row, 5).setValue(new Date());
+      if (f.status === "blocked") alert_("b" + id, "Заблокированный пытался войти в приложение квоты\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—") + "\nTelegram ID: " + id);
+      return { status: f.status };
+    }
     s.appendRow([id, clean_(b.name, 80), clean_(b.username, 40), new Date(), new Date(), "pending"]);
   } finally { lock.releaseLock(); }
   const owner = P.getProperty("OWNER_CHAT_ID");
@@ -78,6 +83,15 @@ function accSet_(id, st) {
   if (!f) return false;
   accSheet_().getRange(f.row, 6).setValue(st);
   return true;
+}
+
+// ---- Защита: общий рубильник и тревоги владельцу
+const killed_ = () => P.getProperty("KILL") === "1";
+function alert_(key, text) {
+  const owner = P.getProperty("OWNER_CHAT_ID"), cache = CacheService.getScriptCache();
+  if (!owner || cache.get("al" + key)) return;
+  cache.put("al" + key, "1", 600);                               // не чаще раза в 10 минут на одно и то же
+  send_(owner, "⚠️ " + text);
 }
 
 // ---- Фирмы (версия для автопарков): хозяин видит квоты своих водителей
@@ -97,7 +111,13 @@ function fleet_(code) {
   for (let i = 0; i < r.length; i++) if (r[i][0] === code) return { row: i + 2, code: code, name: r[i][1], key: r[i][2], owner: String(r[i][3] || "") };
   return null;
 }
-function fleetAuth_(b) { const f = fleet_(b.code); return f && String(b.key) === String(f.key) ? f : null; }
+function fleetAuth_(b) {
+  const f = fleet_(b.code);
+  if (killed_()) return null;
+  if (f && String(b.key) === String(f.key)) return f;
+  alert_("k" + String(b.code || "").slice(0, 10), "Попытка открыть панель фирмы с неверной ссылкой (код " + clean_(b.code, 10) + ")");
+  return null;
+}
 function driver_(id, code) {
   const r = rows_(driversSh_());
   for (let i = 0; i < r.length; i++) if (String(r[i][0]) === String(id) && r[i][1] === code) return { row: i + 2, status: r[i][4] };
@@ -115,7 +135,10 @@ function fleetJoin_(b, id) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const d = driver_(id, f.code);
-    if (d) return { status: d.status, fleet: f.name };
+    if (d) {
+      if (d.status === "blocked") alert_("fb" + id, "Заблокированный водитель фирмы «" + f.name + "» пытался войти\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—") + "\nTelegram ID: " + id);
+      return { status: d.status, fleet: f.name };
+    }
     driversSh_().appendRow([id, f.code, clean_(b.name, 80), clean_(b.username, 40), "pending", b.consent ? new Date() : "", new Date()]);
   } finally { lock.releaseLock(); }
   if (f.owner) send_(f.owner, "Новый водитель просит доступ к «" + f.name + "»\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—"),
@@ -131,8 +154,9 @@ function fleetSetDriver_(code, id, st) {
 function report_(b) {
   const id = String(b.tg_id || "").replace(/\D/g, ""), f = fleet_(b.fleet);
   if (!id || !f) return { ok: false };
+  if (killed_()) return { ok: false, status: "killed" };
   const d = driver_(id, f.code);
-  if (!d || d.status !== "ok") return { ok: false, status: d ? d.status : "none" };
+  if (!d || d.status !== "ok") { alert_("r" + id, "Данные квоты пришли от водителя без доступа (фирма " + f.code + ", Telegram ID " + id + ")"); return { ok: false, status: d ? d.status : "none" }; }
   const week = clean_(b.week, 20), acc = Math.max(0, Math.min(5000, Number(b.accepted) || 0));
   const done = b.done === "" || b.done == null ? "" : Math.max(0, Math.min(5000, Number(b.done) || 0));
   const per = clean_(JSON.stringify(b.per || []).slice(0, 400), 400);
@@ -254,6 +278,11 @@ function tg_(u) {
   if (m.text === "/owner") {
     if (!P.getProperty("OWNER_CHAT_ID")) { P.setProperty("OWNER_CHAT_ID", chat); send_(chat, "Готово: вы владелец. Новые отзывы будут приходить сюда."); }
     else send_(chat, P.getProperty("OWNER_CHAT_ID") === chat ? "Вы уже владелец." : q.again);
+    return;
+  }
+  if ((m.text === "/kill" || m.text === "/revive") && chat === String(P.getProperty("OWNER_CHAT_ID"))) {
+    if (m.text === "/kill") { P.setProperty("KILL", "1"); send_(chat, "⛔ Приложение квоты выключено: у всех пользователей при следующем открытии вход удалится. Включить обратно: /revive"); }
+    else { P.deleteProperty("KILL"); send_(chat, "✅ Приложение квоты снова работает."); }
     return;
   }
   if (m.text.indexOf("/fleet ") === 0 && chat === String(P.getProperty("OWNER_CHAT_ID"))) {
