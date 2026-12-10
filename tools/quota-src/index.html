@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1b2d">
+<title>TaxiCheck Quota</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quota">
+<style>
+  :root { --bg:#0f1b2d; --card:#17263d; --text:#eef3fa; --muted:#9fb0c7; --accent:#f5c518; --ok:#2fbf71; --warn:#f0a020; --bad:#e5484d; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text);
+         padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  .wrap { max-width: 440px; margin: 0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+  h1 { font-size: 24px; margin:0; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); margin: 2px 0 0; font-size: 14px; }
+  select { background:var(--card); color:var(--text); border:1px solid #2c4060; border-radius:10px; padding:8px; font-size:14px; }
+  .card { background:var(--card); border-radius:16px; padding:16px; margin-bottom:14px; }
+  p { line-height: 1.45; margin: 0 0 10px; }
+  .small { font-size: 13px; color: var(--muted); }
+  label { display:block; font-size:14px; color:var(--muted); margin: 0 0 6px; }
+  input { width:100%; font-size:20px; padding:12px; border-radius:12px; border:1px solid #2c4060; background:#0c1626; color:var(--text); }
+  button { width:100%; font-size:17px; font-weight:600; padding:14px; border:0; border-radius:12px; background:var(--accent); color:#111; margin-top:12px; }
+  button.secondary { background: transparent; color: var(--muted); border:1px solid #2c4060; }
+  button:disabled { opacity:.5; }
+  .big { font-size: 44px; font-weight: 800; }
+  ul { margin: 6px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 14px; }
+  .result { margin-top: 14px; padding: 14px; border-radius: 12px; background:#0c1626; font-size: 17px; line-height:1.4; }
+  .result.ok { border-inline-start: 6px solid var(--ok); }
+  .result.warn { border-inline-start: 6px solid var(--warn); }
+  .result.bad { border-inline-start: 6px solid var(--bad); }
+  #error { background: #3a1517; color:#ffd6d6; padding:12px; border-radius:12px; margin-bottom:14px; font-size:14px; }
+  .row { display:flex; gap:10px; }
+  .row button { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>TaxiCheck <span data-t="title">Квота Uber</span></h1>
+      <p class="sub" data-t="sub"></p>
+    </div>
+    <select id="lang" aria-label="Language"></select>
+  </header>
+
+  <div id="error" hidden></div>
+
+  <section id="screen-loading" class="card" hidden><p data-t="loading"></p></section>
+
+  <section id="screen-intro" class="card" hidden>
+    <p data-t="intro1"></p>
+    <p data-t="intro2"></p>
+    <p class="small" data-t="intro3"></p>
+    <button id="btn-start" data-t="start"></button>
+  </section>
+
+  <section id="screen-phone" class="card" hidden>
+    <label for="in-phone" data-t="phone_label"></label>
+    <input id="in-phone" type="tel" inputmode="tel" autocomplete="tel" data-ph="phone_ph">
+    <button id="btn-phone" data-t="next"></button>
+  </section>
+
+  <section id="screen-code" class="card" hidden>
+    <label for="in-code" data-t="code_label"></label>
+    <input id="in-code" type="text" inputmode="numeric" autocomplete="one-time-code">
+    <button id="btn-code" data-t="next"></button>
+  </section>
+
+  <section id="screen-pass" class="card" hidden>
+    <label for="in-pass" data-t="pass_label"></label>
+    <input id="in-pass" type="password" autocomplete="current-password">
+    <button id="btn-pass" data-t="next"></button>
+  </section>
+
+  <section id="screen-main" hidden>
+    <div class="card">
+      <p class="small" id="me"></p>
+      <p class="small" id="week"></p>
+      <label data-t="accepted_label"></label>
+      <div class="big" id="accepted">–</div>
+      <ul id="days"></ul>
+    </div>
+    <div class="card">
+      <label for="in-done" data-t="done_label"></label>
+      <input id="in-done" type="number" inputmode="numeric" min="0" data-ph="done_ph">
+      <div id="result" class="result"></div>
+    </div>
+    <p class="small" id="status"></p>
+    <div class="row">
+      <button id="btn-refresh" data-t="refresh"></button>
+      <button id="btn-logout" class="secondary" data-t="logout"></button>
+    </div>
+    <p class="small" style="margin-top:14px" data-t="intro3"></p>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
