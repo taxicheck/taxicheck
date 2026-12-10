@@ -104,6 +104,7 @@ function sh_(name, head) {
 const fleetsSh_ = () => sh_("Фирмы", ["Код", "Название", "Ключ владельца", "Владелец TG", "Создано"]);
 const driversSh_ = () => sh_("Водители", ["TG ID", "Фирма", "Имя", "Username", "Статус", "Согласие", "Создано"]);
 const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено"]);
+const fleetOff_ = (code) => P.getProperty("FOFF_" + String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "")) === "1";
 function rows_(s) { const n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, s.getLastColumn()).getValues(); }
 function fleet_(code) {
   code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -114,7 +115,7 @@ function fleet_(code) {
 function fleetAuth_(b) {
   const f = fleet_(b.code);
   if (killed_()) return null;
-  if (f && String(b.key) === String(f.key)) return f;
+  if (f && String(b.key) === String(f.key)) return fleetOff_(f.code) ? null : f;
   alert_("k" + String(b.code || "").slice(0, 10), "Попытка открыть панель фирмы с неверной ссылкой (код " + clean_(b.code, 10) + ")");
   return null;
 }
@@ -132,6 +133,7 @@ function fleetCreate_(name) {
 function fleetJoin_(b, id) {
   const f = fleet_(b.fleet);
   if (!f) return { status: "nofleet" };
+  if (fleetOff_(f.code)) return { status: "killed" };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const d = driver_(id, f.code);
@@ -155,6 +157,7 @@ function report_(b) {
   const id = String(b.tg_id || "").replace(/\D/g, ""), f = fleet_(b.fleet);
   if (!id || !f) return { ok: false };
   if (killed_()) return { ok: false, status: "killed" };
+  if (fleetOff_(f.code)) return { ok: false, status: "killed" };
   const d = driver_(id, f.code);
   if (!d || d.status !== "ok") { alert_("r" + id, "Данные квоты пришли от водителя без доступа (фирма " + f.code + ", Telegram ID " + id + ")"); return { ok: false, status: d ? d.status : "none" }; }
   const week = clean_(b.week, 20), acc = Math.max(0, Math.min(5000, Number(b.accepted) || 0));
@@ -290,6 +293,41 @@ function tg_(u) {
     send_(chat, "Фирма «" + name + "» создана.\n\nКод для водителей: " + f.code +
       "\n\nСсылка для хозяина (никому больше не давать):\nhttps://taxicheck.eu/q/fleet/#" + f.code + ":" + f.key +
       "\n\nЧтобы хозяину приходили запросы водителей, пусть он напишет этому боту:\n/boss " + f.code + "-" + f.key);
+    return;
+  }
+  if (m.text === "/fleets" && chat === String(P.getProperty("OWNER_CHAT_ID"))) {
+    const r = rows_(fleetsSh_()), ds = rows_(driversSh_());
+    if (!r.length) { send_(chat, "Фирм пока нет."); return; }
+    let out = "Фирмы:\n";
+    for (const x of r) { const code = x[0], n = ds.filter((d) => d[1] === code).length; out += "\n" + code + " — " + x[1] + " — " + (fleetOff_(code) ? "⛔ выключена" : "✅ вкл") + " — водителей: " + n; }
+    out += "\n\nВыключить фирму: /fleetoff КОД\nВключить: /fleeton КОД\nВодители фирмы: /drivers КОД";
+    send_(chat, out);
+    return;
+  }
+  if ((m.text.indexOf("/fleetoff ") === 0 || m.text.indexOf("/fleeton ") === 0) && chat === String(P.getProperty("OWNER_CHAT_ID"))) {
+    const off = m.text.indexOf("/fleetoff ") === 0, code = m.text.slice(off ? 10 : 9).trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), f = fleet_(code);
+    if (!f) { send_(chat, "Фирма с кодом " + code + " не найдена."); return; }
+    if (off) { P.setProperty("FOFF_" + code, "1"); send_(chat, "⛔ Фирма «" + f.name + "» выключена: панель хозяина и вход его водителей закрыты. Включить обратно: /fleeton " + code); }
+    else { P.deleteProperty("FOFF_" + code); send_(chat, "✅ Фирма «" + f.name + "» снова работает."); }
+    return;
+  }
+  if (m.text.indexOf("/drivers ") === 0 && chat === String(P.getProperty("OWNER_CHAT_ID"))) {
+    const code = m.text.slice(9).trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), f = fleet_(code);
+    if (!f) { send_(chat, "Фирма с кодом " + code + " не найдена."); return; }
+    const ds = rows_(driversSh_()).filter((d) => d[1] === code);
+    if (!ds.length) { send_(chat, "У фирмы «" + f.name + "» пока нет водителей."); return; }
+    let out = "Водители «" + f.name + "»:\n";
+    for (const d of ds) out += "\n" + (d[2] || "—") + (d[3] ? " @" + d[3] : "") + " — " + d[4] + " — ID " + d[0];
+    out += "\n\nЗакрыть вход водителю: /droff " + code + " ID\nОткрыть: /dron " + code + " ID";
+    send_(chat, out);
+    return;
+  }
+  if ((m.text.indexOf("/droff ") === 0 || m.text.indexOf("/dron ") === 0) && chat === String(P.getProperty("OWNER_CHAT_ID"))) {
+    const off = m.text.indexOf("/droff ") === 0, parts = m.text.slice(off ? 7 : 6).trim().split(/\s+/);
+    const code = String(parts[0] || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), id = String(parts[1] || "").replace(/\D/g, ""), f = fleet_(code);
+    if (!f || !id) { send_(chat, "Нужно: /" + (off ? "droff" : "dron") + " КОД ID"); return; }
+    const ok = fleetSetDriver_(code, id, off ? "blocked" : "ok");
+    send_(chat, ok ? (off ? "⛔ Водитель ID " + id + " закрыт." : "✅ Водитель ID " + id + " открыт.") : "Водитель не найден в фирме " + code + ".");
     return;
   }
   if (m.text.indexOf("/boss ") === 0) {
