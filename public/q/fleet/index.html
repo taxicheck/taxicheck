@@ -17,6 +17,8 @@
   .sub { color:var(--muted); font-size:14px; margin:2px 0 0; }
   select, button { font-size:14px; border-radius:10px; }
   select { background:var(--card); color:var(--text); border:1px solid #2c4060; padding:8px; }
+  .days { margin:8px 0 0; padding-inline-start:18px; font-size:14px; color:var(--text); line-height:1.5; }
+  .accbig { font-size:30px; font-weight:800; margin-top:8px; }
   .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:10px; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
   .name { font-weight:700; font-size:17px; }
@@ -78,12 +80,19 @@ function card(d) {
       line = `${t("acc")}: ${acc} · ${t("done")}: ${done} · ${r >= 0 ? t("reserve",{n:r}) : t("below",{n:-r})}`;
     } else { line = `${t("acc")}: 0`; }
   }
+  let days = "";
+  if (cur) {
+    let per = []; try { per = typeof d.per === "string" ? JSON.parse(d.per || "[]") : (d.per || []); } catch {}
+    const fd = new Intl.DateTimeFormat(lang, { weekday:"short", day:"2-digit", month:"2-digit" });
+    days = `<div class="muted" style="margin-top:8px">${t("acc")}</div><div class="accbig">${Number(d.accepted)}</div>` +
+      (per.length ? `<ul class="days">${per.map(([k,n]) => `<li>${esc(fd.format(new Date(k+"T12:00:00")))}: ${Number(n)}</li>`).join("")}</ul>` : "");
+  }
   const at = d.at ? t("last", { d: fmt(new Date(d.at)) }) : "";
   let btns = "";
   if (d.status === "pending") btns = `<div class="btns"><button class="allow" data-id="${esc(d.id)}" data-st="ok">${t("allow")}</button><button class="block" data-id="${esc(d.id)}" data-st="blocked">${t("block")}</button></div>`;
   else if (d.status === "ok") btns = `<div class="btns"><button class="block" data-id="${esc(d.id)}" data-st="blocked">${t("block")}</button></div>`;
   else btns = `<div class="btns"><button class="allow" data-id="${esc(d.id)}" data-st="ok">${t("unblock")}</button></div>`;
-  return `<div class="card ${d.status==="ok"?cls:"none"}"><div class="row"><div><div class="name">${esc(d.name||"—")}</div><div class="muted">${d.username?"@"+esc(d.username)+" · ":""}${d.consent?t("consent"):""}</div></div>${d.status==="ok"?`<div class="pct">${big}</div>`:""}</div>${d.status==="ok"?`<div class="muted" style="margin-top:6px">${line}${at?" · "+at:""}</div>`:""}${btns}</div>`;
+  return `<div class="card ${d.status==="ok"?cls:"none"}"><div class="row"><div><div class="name">${esc(d.name||"—")}</div><div class="muted">${d.username?"@"+esc(d.username)+" · ":""}${d.consent?t("consent"):""}</div></div>${d.status==="ok"?`<div class="pct">${big}</div>`:""}</div>${d.status==="ok"?days+`<div class="muted" style="margin-top:6px">${line}${at?" · "+at:""}</div>`:""}${btns}</div>`;
 }
 function render() {
   document.documentElement.lang = lang;
