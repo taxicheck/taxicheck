@@ -65,7 +65,8 @@ async function load() {
 }
 function showErr(m) { const e = document.getElementById("err"); e.textContent = m; e.hidden = false; }
 function card(d) {
-  const wk = weekKey(), cur = d.week === wk && d.accepted != null;
+  const wkOf = (w) => { if (!w) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(w)) return w; const x = new Date(w); return isNaN(x) ? String(w) : `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`; };
+  const wk = weekKey(), cur = wkOf(d.week) === wk && d.accepted != null && d.accepted !== "";
   let cls = "none", big = "–", line = t("nodata");
   if (cur) {
     const acc = Number(d.accepted), done = d.done === "" || d.done == null ? null : Number(d.done);
