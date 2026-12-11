@@ -103,7 +103,7 @@ function sh_(name, head) {
 }
 const fleetsSh_ = () => sh_("Фирмы", ["Код", "Название", "Ключ владельца", "Владелец TG", "Создано"]);
 const driversSh_ = () => sh_("Водители", ["TG ID", "Фирма", "Имя", "Username", "Статус", "Согласие", "Создано"]);
-const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено"]);
+const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено", "Максимум по дням", "Квота Uber %"]);
 const fleetOff_ = (code) => P.getProperty("FOFF_" + String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "")) === "1";
 function rows_(s) { const n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, s.getLastColumn()).getValues(); }
 function fleet_(code) {
@@ -153,6 +153,16 @@ function fleetSetDriver_(code, id, st) {
   driversSh_().getRange(d.row, 5).setValue(st);
   return true;
 }
+// неделю Google-таблица сама превращает в дату — приводим к виду 2026-12-07
+function wk_(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), "yyyy-MM-dd") : String(v || "").replace(/^'/, ""); }
+function perMap_(j) { const m = {}; try { (typeof j === "string" ? JSON.parse(j || "[]") : (j || [])).forEach((x) => { m[String(x[0])] = Number(x[1]) || 0; }); } catch (e) {} return m; }
+function perArr_(m) { return Object.keys(m).sort().map((k) => [k, m[k]]); }
+const sum_ = (m) => Object.keys(m).reduce((a, k) => a + m[k], 0);
+function quotaRow_(s, id, code, week) {        // последняя строка этого водителя за неделю (старые дубли не трогаем)
+  const r = rows_(s);
+  for (let i = r.length - 1; i >= 0; i--) if (String(r[i][0]) === id && r[i][1] === code && wk_(r[i][2]) === week) return { row: i + 2, v: r[i] };
+  return null;
+}
 function report_(b) {
   const id = String(b.tg_id || "").replace(/\D/g, ""), f = fleet_(b.fleet);
   if (!id || !f) return { ok: false };
@@ -160,29 +170,84 @@ function report_(b) {
   if (fleetOff_(f.code)) return { ok: false, status: "killed" };
   const d = driver_(id, f.code);
   if (!d || d.status !== "ok") { alert_("r" + id, "Данные квоты пришли от водителя без доступа (фирма " + f.code + ", Telegram ID " + id + ")"); return { ok: false, status: d ? d.status : "none" }; }
-  const week = clean_(b.week, 20), acc = Math.max(0, Math.min(5000, Number(b.accepted) || 0));
-  const done = b.done === "" || b.done == null ? "" : Math.max(0, Math.min(5000, Number(b.done) || 0));
-  const per = clean_(JSON.stringify(b.per || []).slice(0, 400), 400);
+  const week = clean_(b.week, 20).replace(/^'/, ""), acc = Math.max(0, Math.min(5000, Number(b.accepted) || 0));
+  let done = b.done === "" || b.done == null ? "" : Math.max(0, Math.min(5000, Number(b.done) || 0));
+  const per = perMap_(b.per || []);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    const s = quotasSh_(), r = rows_(s);
-    for (let i = 0; i < r.length; i++) if (String(r[i][0]) === id && r[i][1] === f.code && r[i][2] === week) {
-      s.getRange(i + 2, 4, 1, 4).setValues([[acc, done, per, new Date()]]); return { ok: true };
+    const s = quotasSh_(), q = quotaRow_(s, id, f.code, week);
+    // максимум по каждому дню: если водитель потом сотрёт сообщения Octopy, посчитанное не пропадёт
+    const max = q ? perMap_(q.v[7] || q.v[5]) : {};
+    Object.keys(per).forEach((k) => { if (!(k in max) || per[k] > max[k]) max[k] = per[k]; });
+    const maxJ = clean_(JSON.stringify(perArr_(max)).slice(0, 400), 400), perJ = clean_(JSON.stringify(perArr_(per)).slice(0, 400), 400);
+    if (q) {
+      if (done === "") done = q.v[4];            // пустое поле не затирает уже вписанное
+      s.getRange(q.row, 4, 1, 5).setValues([[acc, done, perJ, new Date(), maxJ]]);
+    } else {
+      s.appendRow([id, f.code, "'" + week, acc, done, perJ, new Date(), maxJ, ""]);
     }
-    s.appendRow([id, f.code, week, acc, done, per, new Date()]);
   } finally { lock.releaseLock(); }
   return { ok: true };
+}
+function fleetUber_(b) {                        // официальная квота Uber, которую шеф вписывает сам
+  const f = fleetAuth_(b);
+  if (!f) return { ok: false };
+  const id = String(b.tg_id || "").replace(/\D/g, ""), week = String(b.week || "").replace(/[^\d-]/g, "").slice(0, 10);
+  const v = b.uber === "" || b.uber == null ? "" : Math.max(0, Math.min(100, Number(String(b.uber).replace(",", ".")) || 0));
+  if (!id || !week || !driver_(id, f.code)) return { ok: false };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const s = quotasSh_(), q = quotaRow_(s, id, f.code, week);
+    if (q) s.getRange(q.row, 9).setValue(v);
+    else s.appendRow([id, f.code, "'" + week, "", "", "", new Date(), "", v]);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function fleetRows_(code) {
+  const ds = rows_(driversSh_()).filter((r) => r[1] === code), qs = rows_(quotasSh_()).filter((r) => r[1] === code);
+  return ds.map((r) => {
+    const mine = qs.filter((q) => String(q[0]) === String(r[0])).sort((a, c) => (a[6] < c[6] ? 1 : -1))[0];
+    const max = mine ? perMap_(mine[7] || mine[5]) : {};
+    return { id: String(r[0]), name: r[2], username: r[3], status: r[4], consent: !!r[5],
+      week: mine ? wk_(mine[2]) : "", accepted: mine ? mine[3] : null, done: mine ? mine[4] : null, per: mine ? mine[5] : "",
+      maxPer: mine ? JSON.stringify(perArr_(max)) : "", maxAcc: mine ? Math.max(sum_(max), Number(mine[3]) || 0) : null,
+      uber: mine && mine.length > 8 ? mine[8] : "", at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
+  });
 }
 function fleetList_(b) {
   const f = fleetAuth_(b);
   if (!f) return { ok: false };
-  const ds = rows_(driversSh_()).filter((r) => r[1] === f.code), qs = rows_(quotasSh_()).filter((r) => r[1] === f.code);
-  const out = ds.map((r) => {
-    const mine = qs.filter((q) => String(q[0]) === String(r[0])).sort((a, c) => (a[6] < c[6] ? 1 : -1))[0];
-    return { id: String(r[0]), name: r[2], username: r[3], status: r[4], consent: !!r[5],
-      week: mine ? mine[2] : "", accepted: mine ? mine[3] : null, done: mine ? mine[4] : null, per: mine ? mine[5] : "", at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
-  });
-  return { ok: true, name: f.name, drivers: out };
+  return { ok: true, name: f.name, drivers: fleetRows_(f.code) };
+}
+
+// ---- Ежедневная сводка шефу в Telegram (запускается по расписанию, см. installFleetDigest)
+function weekNow_() { const d = new Date(Date.now() - 4 * 3600e3), dow = (d.getDay() + 6) % 7; return Utilities.formatDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow), Session.getScriptTimeZone(), "yyyy-MM-dd"); }
+function fleetDigest() {
+  if (killed_()) return;
+  const wk = weekNow_();
+  for (const x of rows_(fleetsSh_())) {
+    const code = x[0], owner = String(x[3] || "");
+    if (!owner || fleetOff_(code)) continue;
+    const ds = fleetRows_(code).filter((d) => d.status === "ok");
+    if (!ds.length) continue;
+    let out = "📊 Tagesübersicht " + x[1] + " (Woche ab " + wk.split("-").reverse().join(".") + ")\n";
+    for (const d of ds) {
+      const cur = d.week === wk && d.accepted !== "" && d.accepted != null;
+      let line = "\n• " + (d.name || "—") + ": ";
+      if (!cur) { line += "keine Daten diese Woche – App öffnen lassen"; out += line; continue; }
+      const acc = Number(d.maxAcc) || Number(d.accepted) || 0, done = d.done === "" || d.done == null ? null : Number(d.done);
+      line += "angenommen " + acc + (done == null ? ", durchgeführt nicht eingetragen" : ", durchgeführt " + done + ", Quote " + (acc ? Math.round(1000 * done / acc) / 10 : 0) + " %");
+      if (done != null && acc && 2 * done < acc) line += " ⚠️ unter 50 %";
+      if (Number(d.maxAcc) > Number(d.accepted)) line += " ⚠️ " + (Number(d.maxAcc) - Number(d.accepted)) + " Octopy-Nachrichten gelöscht";
+      if (!d.at || Date.now() - new Date(d.at).getTime() > 24 * 3600e3) line += " · App seit über 24 Std. nicht geöffnet";
+      out += line;
+    }
+    send_(owner, out);
+  }
+}
+function installFleetDigest() {                 // один раз запустить в редакторе: сводка каждый день около 20:00
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "fleetDigest").forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("fleetDigest").timeBased().everyDays(1).atHour(20).create();
 }
 
 // ---- Сайт: список опубликованных
@@ -206,6 +271,7 @@ function doPost(e) {
   if (b.type === "access") return out_(accRequest_(b));
   if (b.type === "report") return out_(report_(b));
   if (b.type === "fleet_list") return out_(fleetList_(b));
+  if (b.type === "fleet_uber") return out_(fleetUber_(b));
   if (b.type === "fleet_set") { const f = fleetAuth_(b); return out_({ ok: !!f && fleetSetDriver_(f.code, String(b.tg_id), b.status === "ok" ? "ok" : "blocked") }); }
   if (!b.text || String(b.text).trim().length < 5) return out_({ ok: false, err: "short" });
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
