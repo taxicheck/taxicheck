@@ -15,6 +15,7 @@ const LS = {
 
 // ---------- language ----------
 function pickLang() {
+  try { const u = (new URLSearchParams(location.search).get("lang") || "").toLowerCase(); if (LANGS[u]) { LS.set("tq_lang", u); return u; } } catch {}
   const saved = LS.get("tq_lang");
   if (saved && LANGS[saved]) return saved;
   for (const l of navigator.languages || [navigator.language || "en"]) {
@@ -84,24 +85,89 @@ function saveFleet() {
   return true;
 }
 
+function normPhone(v) {
+  let x = (v || "").replace(/[^\d+]/g, "");
+  if (x.startsWith("00")) x = "+" + x.slice(2);
+  else if (x.startsWith("0")) x = "+49" + x.slice(1);
+  else if (!x.startsWith("+")) x = "+" + x;
+  return x;
+}
+function errText(e) {
+  const m = e?.errorMessage || e?.message || String(e || "");
+  const map = { PHONE_NUMBER_INVALID: "e_phone", PHONE_CODE_INVALID: "e_code", PHONE_CODE_EMPTY: "e_code", PHONE_CODE_EXPIRED: "e_expired",
+    PASSWORD_HASH_INVALID: "e_pass", PHONE_NUMBER_BANNED: "e_banned", PHONE_NUMBER_FLOOD: "e_flood", SESSION_PASSWORD_NEEDED: "pass_label" };
+  for (const k in map) if (m.includes(k)) return t(map[k]);
+  if (/FLOOD/.test(m)) { const s = (m.match(/(\d+)/) || [])[1]; return t("e_flood") + (s ? " (" + Math.ceil(s / 60) + " min)" : ""); }
+  if (/PHONE_MIGRATE|NETWORK|timeout|Not connected|disconnect/i.test(m)) return t("e_net");
+  return t("err_generic") + " " + m;
+}
+const PENDING_MS = 15 * 60e3;
+function getPending() { try { const p = JSON.parse(LS.get("tq_pending", "null")); return p && Date.now() - p.at < PENDING_MS ? p : null; } catch { return null; } }
+
 async function login() {
   err("");
   if (!saveFleet()) return;
+  LS.del("tq_pending"); LS.del("tq_session");
   client = makeClient();
+  show("screen-loading");
+  try { await client.connect(); } catch (e) { err(errText(e)); show("screen-intro"); return; }
   show("screen-phone");
-  try {
-    await client.start({
-      phoneNumber: async () => { show("screen-phone"); return (await waitFor("btn-phone", "in-phone")).replace(/\s/g, ""); },
-      phoneCode: async () => { show("screen-code"); $("in-code").value = ""; return await waitFor("btn-code", "in-code"); },
-      password: async () => { show("screen-pass"); $("in-pass").value = ""; return await waitFor("btn-pass", "in-pass"); },
-      onError: (e) => { err(t("err_generic") + " " + (e?.errorMessage || e?.message || e)); },
-    });
-    LS.set("tq_session", client.session.save());
-    await openMain();
-  } catch (e) {
-    err(t("err_generic") + " " + (e?.errorMessage || e?.message || e));
-    show("screen-intro");
+  while (true) {
+    const phone = normPhone(await waitFor("btn-phone", "in-phone"));
+    $("in-phone").value = phone; err(""); $("btn-phone").disabled = true;
+    try {
+      const r = await client.sendCode({ apiId: API_ID, apiHash: API_HASH }, phone);
+      LS.set("tq_session", client.session.save());
+      LS.set("tq_pending", JSON.stringify({ phone, hash: r.phoneCodeHash, at: Date.now() }));
+      $("btn-phone").disabled = false;
+      break;
+    } catch (e) { $("btn-phone").disabled = false; err(errText(e)); }
   }
+  await enterCode();
+}
+
+async function enterCode() {
+  const p = getPending();
+  if (!p) { show("screen-intro"); return; }
+  show("screen-code"); $("in-code").value = "";
+  $("code-phone").textContent = p.phone;
+  while (true) {
+    const code = (await waitFor("btn-code", "in-code")).replace(/\D/g, "");
+    err(""); $("btn-code").disabled = true;
+    try {
+      const r = await client.invoke(new Api.auth.SignIn({ phoneNumber: p.phone, phoneCodeHash: p.hash, phoneCode: code }));
+      $("btn-code").disabled = false;
+      if (r instanceof Api.auth.AuthorizationSignUpRequired) { err(t("e_noacc")); LS.del("tq_pending"); show("screen-intro"); return; }
+      break;
+    } catch (e) {
+      $("btn-code").disabled = false;
+      const m = e?.errorMessage || e?.message || "";
+      if (m.includes("SESSION_PASSWORD_NEEDED")) { await enterPassword(); return; }
+      err(errText(e));
+      if (/EXPIRED/.test(m)) { LS.del("tq_pending"); show("screen-intro"); return; }
+    }
+  }
+  await finishLogin();
+}
+
+async function enterPassword() {
+  show("screen-pass"); $("in-pass").value = "";
+  while (true) {
+    const pw = await waitFor("btn-pass", "in-pass");
+    err(""); $("btn-pass").disabled = true;
+    try {
+      await client.signInWithPassword({ apiId: API_ID, apiHash: API_HASH }, { password: async () => pw, onError: (e) => { throw e; } });
+      $("btn-pass").disabled = false;
+      break;
+    } catch (e) { $("btn-pass").disabled = false; err(errText(e)); $("in-pass").value = ""; }
+  }
+  await finishLogin();
+}
+
+async function finishLogin() {
+  LS.del("tq_pending");
+  LS.set("tq_session", client.session.save());
+  await openMain();
 }
 
 async function countAccepted(since) {
@@ -232,11 +298,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   sel.onchange = () => { lang = sel.value; LS.set("tq_lang", lang); applyLang(); };
   applyLang();
   $("btn-start").onclick = login;
-  if (LS.get("tq_fleet")) { $("in-fleet").value = LS.get("tq_fleet"); $("in-consent").checked = LS.get("tq_consent") === "1"; }
+  if (LS.get("tq_fleet") && LS.get("tq_consent") === "1") { $("in-fleet").value = LS.get("tq_fleet"); $("in-consent").checked = LS.get("tq_consent") === "1"; }
   $("btn-refresh").onclick = refresh;
   $("btn-logout").onclick = logout;
   $("btn-check").onclick = openMain;
   $("btn-logout2").onclick = logout;
+  $("btn-back").onclick = () => { LS.del("tq_pending"); LS.del("tq_session"); location.reload(); };
   $("in-done").oninput = calc;
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
   try {
@@ -248,6 +315,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     client = makeClient();
     try {
       await client.connect();
+      if (getPending()) { await enterCode(); return; }
       if (await client.checkAuthorization()) { await openMain(); return; }
     } catch (e) { err(t("err_generic") + " " + (e?.message || e)); }
     LS.del("tq_session");

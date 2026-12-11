@@ -37,6 +37,9 @@
   .result.bad { border-inline-start: 6px solid var(--bad); }
   #error { background: #3a1517; color:#ffd6d6; padding:12px; border-radius:12px; margin-bottom:14px; font-size:14px; }
   .row { display:flex; gap:10px; }
+  .steps { background:#0c1626; border-radius:12px; padding:12px; margin:12px 0 4px; font-size:14px; }
+  .steps ol { margin:6px 0 0; padding-inline-start:20px; color:var(--text); line-height:1.45; }
+  .steps li { margin-bottom:4px; }
   .row button { margin-top: 0; }
 </style>
 </head>
@@ -58,6 +61,8 @@
     <p data-t="intro1"></p>
     <p data-t="intro2"></p>
     <p class="small" data-t="intro3"></p>
+    <div class="steps"><b data-t="steps_title"></b>
+      <ol><li data-t="s1"></li><li data-t="s2"></li><li data-t="s3"></li><li data-t="s4"></li><li data-t="s5"></li><li data-t="s6"></li></ol></div>
     <label for="in-fleet" style="margin-top:12px" data-t="fleet_label"></label>
     <input id="in-fleet" type="text" autocapitalize="characters" autocomplete="off" data-ph="fleet_ph" style="text-transform:uppercase">
     <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><input id="in-consent" type="checkbox" style="width:22px;height:22px;flex:none"><span data-t="consent"></span></label>
@@ -66,14 +71,18 @@
 
   <section id="screen-phone" class="card" hidden>
     <label for="in-phone" data-t="phone_label"></label>
+    <p class="small" data-t="phone_hint"></p>
     <input id="in-phone" type="tel" inputmode="tel" autocomplete="tel" data-ph="phone_ph">
     <button id="btn-phone" data-t="next"></button>
   </section>
 
   <section id="screen-code" class="card" hidden>
     <label for="in-code" data-t="code_label"></label>
+    <p class="small"><span id="code-phone"></span></p>
+    <p class="small" data-t="code_hint"></p>
     <input id="in-code" type="text" inputmode="numeric" autocomplete="one-time-code">
     <button id="btn-code" data-t="next"></button>
+    <button id="btn-back" class="secondary" data-t="back"></button>
   </section>
 
   <section id="screen-pass" class="card" hidden>
