@@ -238,6 +238,7 @@ const json = JSON.stringify(DATA).replace(/</g, "\\u003c");
       const h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dg / 2) ** 2;
       return 12742 * Math.asin(Math.sqrt(h));
     }
+    const PARTNER = (() => { try { const q = new URLSearchParams(location.search).get("partner"); if (q === "off") localStorage.removeItem("tc_partner"); else if (q) localStorage.setItem("tc_partner", q); return localStorage.getItem("tc_partner"); } catch { return null; } })();
     function zone(p) { for (const [id, lat, lng, rad] of D.ZONES) if (hav(p, { lat, lng }) <= rad) return id; return null; }
     function pairKey() { const za = zone(st.a), zb = zone(st.b); return za && zb && za !== zb ? [za, zb].sort().join("-") : null; }
     function meter(km) {
@@ -285,6 +286,8 @@ const json = JSON.stringify(DATA).replace(/</g, "\\u003c");
       if (toCity) add("transfer", "Welcome Pickups", 0, { lo: D.WELCOME[0], hi: D.WELCOME[1], kind: "pre" }, D.LINK.welcome);
       else if (za === "air" && !far) add("transfer", "Welcome Pickups", 0, ask, D.LINK.welcome);
       if (far) add("transfer", "Daytrip", 0, ask, D.LINK.daytrip);
+      // Демо для фирмы-партнёра: видно только по ссылке с ?partner=ffb (выключить: ?partner=off)
+      if (PARTNER === "ffb") add("transfer", "FFB GmbH · Premium-Transfer", 1, km <= 60 ? { lo: 95, hi: 130, kind: "pre" } : { lo: r5(km * 1.95), hi: r5(km * 2.25), kind: "pre" }, "/demo/ffb-transfer/", "Demo");
       // цены, которые пассажиры видели в приложениях на похожем маршруте, заменяют оценку
       const seen = reportsFor();
       list.forEach((o) => { const r = o.key && seen[o.key]; if (r) { o.lo = r.lo; o.hi = r.hi; o.c = (r.lo + r.hi) / 2; o.kind = "real"; o.note = TXT.realN.replace("{n}", r.n).replace("{ago}", ago(r.last)); } });
