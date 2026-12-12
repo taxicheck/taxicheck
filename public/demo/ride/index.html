@@ -100,7 +100,7 @@ const drivers = [
 drivers.forEach((d) => Object.assign(d, { offered: 0, accepted: 0, done: 0, earn: 0 }));
 const orders = []; let oid = 100, rev = 0, pickTimes = [], revF = {};
 let view = "pax", my = null;                  // my = laufende Fahrgast-Bestellung
-let pax = { from: "mar", to: null, cls: "std", stars: 0, tip: 0, firm: "", pay: "car" }; let dspFirm = "";
+let pax = { from: "mar", to: "muc", cls: "std", stars: 0, tip: 0, firm: "", pay: "car" }; let dspFirm = "";
 
 function newOrder(from, to, cls, src, firm, pay) {
   const km = dist(P[from].slice(1), P[to].slice(1));
@@ -139,7 +139,7 @@ setInterval(() => {
       o.eta = mins(dist(d.pos, target)) / SPEED * 60 > 0 ? Math.max(1, Math.round(mins(dist(d.pos, target)))) : 0;
     }
   });
-  moveMarkers(); if (view !== "dsp" || Math.random() < 0.3) drawLive();
+  moveMarkers(); drawLive();
 }, 250);
 function arrive(o, d) {
   if (o.st === "assigned") { o.leg = "wait"; pickTimes.push((Date.now() - o.tAcc) / 60000 * SPEED); if (!d.me) setTimeout(() => startTrip(o), 2000); }
@@ -229,9 +229,16 @@ function draw() {
   el.innerHTML = view === "pax" ? paxView() : view === "drv" ? drvView() : dspView();
 }
 let lastSig = "";
-function drawLive() { // nur neu zeichnen, wenn sich sichtbar etwas geändert hat (Countdown, ETA)
+let touchT = 0;
+document.addEventListener("pointerdown", () => { touchT = Date.now(); }, true);
+function drawLive() { // nur neu zeichnen, wenn sich für diese Ansicht sichtbar etwas geändert hat — und nie während eines Tipps
   const a = document.activeElement; if (a && a.tagName === "SELECT") return;
-  const sig = view + JSON.stringify(orders.slice(0, 6).map((o) => [o.st, o.leg, o.eta, o.offerTo, o.offerTo ? Math.ceil((o.offerUntil - Date.now()) / 1000) : 0])) + drivers.map((d) => d.st).join();
+  if (Date.now() - touchT < 1500) return;
+  let sig;
+  if (view === "pax") sig = my ? [my.st, my.leg, my.eta, my.offerTo, my.offerTo ? Math.ceil((my.offerUntil - Date.now()) / 1000) : 0].join() : "idle";
+  else if (view === "drv") { const me = drivers[0], o = orders.find((x) => (x.offerTo === me.id && x.st === "open") || (x.drv === me.id && (x.st === "assigned" || x.st === "trip"))); sig = me.st + (o ? [o.id, o.st, o.leg, o.eta, o.offerTo ? Math.ceil((o.offerUntil - Date.now()) / 1000) : 0].join() : "") + me.done; }
+  else { if (Date.now() - (drawLive.last || 0) < 3000) return; drawLive.last = Date.now(); sig = JSON.stringify(orders.slice(0, 12).map((o) => [o.st, o.drv])) + drivers.map((d) => d.st).join() + rev; }
+  sig = view + sig;
   if (sig !== lastSig) { lastSig = sig; draw(); }
 }
 
@@ -266,6 +273,7 @@ el.onclick = (e) => {
   }
   draw();
 };
+showRoute(pax.from, pax.to);
 draw();
 </script>
 </body>
