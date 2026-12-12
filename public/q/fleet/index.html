@@ -51,9 +51,9 @@
 <script>
 const URL_ = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
 const T = {
-  de: { title:"Fahrer-Quoten", pending:"Wartet auf Freigabe", drivers:"Fahrer", blocked:"Gesperrt", acc:"Angenommen", done:"Durchgeführt", reserve:"Puffer {n}", below:"{n} Fahrten fehlen bis 50 %", nodata:"Diese Woche noch keine Daten", allow:"Freigeben", block:"Sperren", unblock:"Wieder freigeben", upd:"Aktualisiert {d} · automatisch jede Minute", bad:"Link ungültig. Bitte den vollständigen Link aus Telegram öffnen.", none:"Noch keine Fahrer. Gib ihnen den Firmencode {c} und den App-Link.", nodone:"Durchgeführt nicht eingetragen", consent:"Einwilligung erteilt", last:"zuletzt {d}", deleted:"⚠️ {n} Octopy-Nachrichten gelöscht (gezählt waren {m})", delday:"{n} gelöscht", uber:"Offizielle Uber-Quote %", save:"Speichern", diff:"App {a} % · Uber {u} % · Abweichung {d} Prozentpunkte" },
-  ru: { title:"Квоты водителей", pending:"Ждут разрешения", drivers:"Водители", blocked:"Заблокированы", acc:"Принято", done:"Выполнено", reserve:"Запас {n}", below:"До 50 % не хватает {n} поездок", nodata:"На этой неделе данных пока нет", allow:"Пустить", block:"Заблокировать", unblock:"Разблокировать", upd:"Обновлено {d} · само обновляется раз в минуту", bad:"Ссылка неверная. Откройте полную ссылку из Telegram.", none:"Водителей пока нет. Дайте им код фирмы {c} и ссылку на приложение.", nodone:"Выполненные не вписаны", consent:"Согласие дано", last:"последний раз {d}", deleted:"⚠️ Стёрто сообщений Octopy: {n} (было посчитано {m})", delday:"стёрто {n}", uber:"Официальная квота Uber, %", save:"Сохранить", diff:"Приложение {a} % · Uber {u} % · разница {d} п.п." },
-  en: { title:"Driver quotas", pending:"Waiting for approval", drivers:"Drivers", blocked:"Blocked", acc:"Accepted", done:"Completed", reserve:"Buffer {n}", below:"{n} trips short of 50 %", nodata:"No data this week yet", allow:"Allow", block:"Block", unblock:"Unblock", upd:"Updated {d} · refreshes every minute", bad:"Invalid link. Please open the full link from Telegram.", none:"No drivers yet. Give them the company code {c} and the app link.", nodone:"Completed not entered", consent:"Consent given", last:"last {d}", deleted:"⚠️ {n} Octopy messages deleted (counted before: {m})", delday:"{n} deleted", uber:"Official Uber quota %", save:"Save", diff:"App {a} % · Uber {u} % · difference {d} points" },
+  de: { title:"Fahrer-Quoten", pending:"Wartet auf Freigabe", drivers:"Fahrer", blocked:"Gesperrt", acc:"Angenommen", done:"Durchgeführt", reserve:"Puffer {n}", below:"{n} Fahrten fehlen bis 50 %", nodata:"Diese Woche noch keine Daten", allow:"Freigeben", block:"Sperren", unblock:"Wieder freigeben", upd:"Aktualisiert {d} · automatisch jede Minute", bad:"Link ungültig. Bitte den vollständigen Link aus Telegram öffnen.", none:"Noch keine Fahrer. Gib ihnen den Firmencode {c} und den App-Link.", nodone:"Durchgeführt nicht eingetragen", consent:"Einwilligung erteilt", last:"zuletzt {d}", deleted:"⚠️ {n} Octopy-Nachrichten gelöscht (gezählt waren {m})", delday:"{n} gelöscht", uber:"Offizielle Uber-Quote %", save:"Speichern", diff:"App {a} % · Uber {u} % · Abweichung {d} Prozentpunkte", bossdone:"Durchgeführt laut Uber Fleet (von Ihnen)", drvsays:"Fahrer: {n}" },
+  ru: { title:"Квоты водителей", pending:"Ждут разрешения", drivers:"Водители", blocked:"Заблокированы", acc:"Принято", done:"Выполнено", reserve:"Запас {n}", below:"До 50 % не хватает {n} поездок", nodata:"На этой неделе данных пока нет", allow:"Пустить", block:"Заблокировать", unblock:"Разблокировать", upd:"Обновлено {d} · само обновляется раз в минуту", bad:"Ссылка неверная. Откройте полную ссылку из Telegram.", none:"Водителей пока нет. Дайте им код фирмы {c} и ссылку на приложение.", nodone:"Выполненные не вписаны", consent:"Согласие дано", last:"последний раз {d}", deleted:"⚠️ Стёрто сообщений Octopy: {n} (было посчитано {m})", delday:"стёрто {n}", uber:"Официальная квота Uber, %", save:"Сохранить", diff:"Приложение {a} % · Uber {u} % · разница {d} п.п.", bossdone:"Выполнено по Uber Fleet (вписывает шеф)", drvsays:"у водителя: {n}" },
+  en: { title:"Driver quotas", pending:"Waiting for approval", drivers:"Drivers", blocked:"Blocked", acc:"Accepted", done:"Completed", reserve:"Buffer {n}", below:"{n} trips short of 50 %", nodata:"No data this week yet", allow:"Allow", block:"Block", unblock:"Unblock", upd:"Updated {d} · refreshes every minute", bad:"Invalid link. Please open the full link from Telegram.", none:"No drivers yet. Give them the company code {c} and the app link.", nodone:"Completed not entered", consent:"Consent given", last:"last {d}", deleted:"⚠️ {n} Octopy messages deleted (counted before: {m})", delday:"{n} deleted", uber:"Official Uber quota %", save:"Save", diff:"App {a} % · Uber {u} % · difference {d} points", bossdone:"Completed per Uber Fleet (entered by you)", drvsays:"driver: {n}" },
 };
 let lang = (()=>{ try { const s = localStorage.getItem("tqf_lang"); if (T[s]) return s; } catch {} const c=(navigator.language||"de").slice(0,2); return T[c]?c:"de"; })();
 const t = (k, v={}) => (T[lang][k]||T.en[k]).replace(/\{(\w+)\}/g, (_,x)=>v[x]??"");
@@ -73,10 +73,12 @@ async function load() {
 function showErr(m) { const e = document.getElementById("err"); e.textContent = m; e.hidden = false; }
 function card(d) {
   const wkOf = (w) => { if (!w) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(w)) return w; const x = new Date(w); return isNaN(x) ? String(w) : `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`; };
-  const wk = weekKey(), cur = wkOf(d.week) === wk && d.accepted != null && d.accepted !== "";
+  const wk = weekKey(), isCur = wkOf(d.week) === wk, cur = isCur && d.accepted != null && d.accepted !== "";
+  const boss = isCur && d.doneBoss !== "" && d.doneBoss != null ? Number(d.doneBoss) : null;
+  const dEff = boss != null ? boss : (d.done === "" || d.done == null ? null : Number(d.done));
   let cls = "none", big = "–", line = t("nodata");
   if (cur) {
-    const acc = Math.max(Number(d.accepted) || 0, Number(d.maxAcc) || 0), done = d.done === "" || d.done == null ? null : Number(d.done);
+    const acc = Math.max(Number(d.accepted) || 0, Number(d.maxAcc) || 0), done = dEff;
     if (done == null) { line = `${t("acc")}: ${acc} · ${t("nodone")}`; }
     else if (acc > 0) {
       const pct = 100*done/acc, r = 2*done - acc;
@@ -94,9 +96,13 @@ function card(d) {
     days = `<div class="muted" style="margin-top:8px">${t("acc")}</div><div class="accbig">${accMax}</div>` +
       (list.length ? `<ul class="days">${list.map(([k,n]) => { const gone = Number(n) - (now[k] || 0); return `<li>${esc(fd.format(new Date(k+"T12:00:00")))}: ${Number(n)}${gone > 0 ? ` <span style="color:var(--warn)">(${t("delday",{n:gone})})</span>` : ""}</li>`; }).join("")}</ul>` : "") +
       (accMax > accNow ? `<div class="warnline">${t("deleted",{n:accMax-accNow,m:accMax})}</div>` : "");
-    const u = d.uber === "" || d.uber == null ? "" : Number(d.uber), dn = d.done === "" || d.done == null ? null : Number(d.done);
+    const u = d.uber === "" || d.uber == null ? "" : Number(d.uber), dn = dEff;
     if (u !== "" && dn != null && accMax) { const a = Math.round(1000*dn/accMax)/10; days += `<div class="muted" style="margin-top:6px">${t("diff",{a:a,u:u,d:Math.round(10*(a-u))/10})}</div>`; }
     days += `<div class="uber"><label>${t("uber")}</label><input type="text" inputmode="decimal" data-uid="${esc(d.id)}" value="${u === "" ? "" : u}"><button class="secondary" data-usave="${esc(d.id)}">${t("save")}</button></div>`;
+  }
+  if (d.status === "ok") {
+    const drv = d.done === "" || d.done == null ? "" : Number(d.done);
+    days += `<div class="uber"><label>${t("bossdone")}${boss != null && drv !== "" && drv !== boss ? ` <span style="color:var(--warn)">(${t("drvsays",{n:drv})})</span>` : ""}</label><input type="text" inputmode="numeric" data-did="${esc(d.id)}" value="${boss != null ? boss : ""}"><button class="secondary" data-dsave="${esc(d.id)}">${t("save")}</button></div>`;
   }
   const at = d.at ? t("last", { d: fmt(new Date(d.at)) }) : "";
   let btns = "";
@@ -123,11 +129,12 @@ function render() {
   if (!data.drivers.length) html = `<div class="card">${esc(t("none",{c:CODE}))}</div>`;
   const list = document.getElementById("list");
   list.innerHTML = html;
+  list.querySelectorAll("button[data-dsave]").forEach(b => b.onclick = async () => { const id = b.dataset.dsave, v = list.querySelector(`input[data-did="${id}"]`).value.trim(); b.disabled = true; await post({ type:"fleet_done", tg_id:id, week:weekKey(), done:v }); load(); });
   list.querySelectorAll("button[data-usave]").forEach(b => b.onclick = async () => { const id = b.dataset.usave, v = list.querySelector(`input[data-uid="${id}"]`).value.trim(); b.disabled = true; await post({ type:"fleet_uber", tg_id:id, week:weekKey(), uber:v }); load(); });
   list.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => { b.disabled = true; await post({ type:"fleet_set", tg_id:b.dataset.id, status:b.dataset.st }); load(); });
 }
 document.getElementById("lang").onchange = (e) => { lang = e.target.value; try { localStorage.setItem("tqf_lang", lang); } catch {} render(); };
-render(); load(); setInterval(() => { const a = document.activeElement; if (a && a.matches && a.matches("input[data-uid]")) return; load(); }, 60000);
+render(); load(); setInterval(() => { const a = document.activeElement; if (a && a.matches && a.matches("input[data-uid],input[data-did]")) return; load(); }, 60000);
 </script>
 </body>
 </html>

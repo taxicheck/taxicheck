@@ -103,7 +103,7 @@ function sh_(name, head) {
 }
 const fleetsSh_ = () => sh_("Фирмы", ["Код", "Название", "Ключ владельца", "Владелец TG", "Создано"]);
 const driversSh_ = () => sh_("Водители", ["TG ID", "Фирма", "Имя", "Username", "Статус", "Согласие", "Создано"]);
-const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено", "Максимум по дням", "Квота Uber %"]);
+const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено", "Максимум по дням", "Квота Uber %", "Выполнено (шеф)"]);
 const fleetOff_ = (code) => P.getProperty("FOFF_" + String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "")) === "1";
 function rows_(s) { const n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, s.getLastColumn()).getValues(); }
 function fleet_(code) {
@@ -184,7 +184,7 @@ function report_(b) {
       if (done === "") done = q.v[4];            // пустое поле не затирает уже вписанное
       s.getRange(q.row, 4, 1, 5).setValues([[acc, done, perJ, new Date(), maxJ]]);
     } else {
-      s.appendRow([id, f.code, "'" + week, acc, done, perJ, new Date(), maxJ, ""]);
+      s.appendRow([id, f.code, "'" + week, acc, done, perJ, new Date(), maxJ, "", ""]);
     }
   } finally { lock.releaseLock(); }
   return { ok: true };
@@ -199,7 +199,21 @@ function fleetUber_(b) {                        // официальная кво
   try {
     const s = quotasSh_(), q = quotaRow_(s, id, f.code, week);
     if (q) s.getRange(q.row, 9).setValue(v);
-    else s.appendRow([id, f.code, "'" + week, "", "", "", new Date(), "", v]);
+    else s.appendRow([id, f.code, "'" + week, "", "", "", new Date(), "", v, ""]);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function fleetDone_(b) {                        // выполненные поездки, которые шеф вписывает сам (из Uber Fleet) — главнее цифры водителя
+  const f = fleetAuth_(b);
+  if (!f) return { ok: false };
+  const id = String(b.tg_id || "").replace(/\D/g, ""), week = String(b.week || "").replace(/[^\d-]/g, "").slice(0, 10);
+  const v = b.done === "" || b.done == null ? "" : Math.max(0, Math.min(5000, Math.round(Number(b.done) || 0)));
+  if (!id || !week || !driver_(id, f.code)) return { ok: false };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const s = quotasSh_(), q = quotaRow_(s, id, f.code, week);
+    if (q) s.getRange(q.row, 10).setValue(v);
+    else s.appendRow([id, f.code, "'" + week, "", "", "", new Date(), "", "", v]);
   } finally { lock.releaseLock(); }
   return { ok: true };
 }
@@ -211,7 +225,7 @@ function fleetRows_(code) {
     return { id: String(r[0]), name: r[2], username: r[3], status: r[4], consent: !!r[5],
       week: mine ? wk_(mine[2]) : "", accepted: mine ? mine[3] : null, done: mine ? mine[4] : null, per: mine ? mine[5] : "",
       maxPer: mine ? JSON.stringify(perArr_(max)) : "", maxAcc: mine ? Math.max(sum_(max), Number(mine[3]) || 0) : null,
-      uber: mine && mine.length > 8 ? mine[8] : "", at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
+      uber: mine && mine.length > 8 ? mine[8] : "", doneBoss: mine && mine.length > 9 ? mine[9] : "", at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
   });
 }
 function fleetList_(b) {
@@ -235,7 +249,7 @@ function fleetDigest() {
       const cur = d.week === wk && d.accepted !== "" && d.accepted != null;
       let line = "\n• " + (d.name || "—") + ": ";
       if (!cur) { line += "keine Daten diese Woche – App öffnen lassen"; out += line; continue; }
-      const acc = Number(d.maxAcc) || Number(d.accepted) || 0, done = d.done === "" || d.done == null ? null : Number(d.done);
+      const acc = Number(d.maxAcc) || Number(d.accepted) || 0, dd = d.doneBoss !== "" && d.doneBoss != null ? d.doneBoss : d.done, done = dd === "" || dd == null ? null : Number(dd);
       line += "angenommen " + acc + (done == null ? ", durchgeführt nicht eingetragen" : ", durchgeführt " + done + ", Quote " + (acc ? Math.round(1000 * done / acc) / 10 : 0) + " %");
       if (done != null && acc && 2 * done < acc) line += " ⚠️ unter 50 %";
       if (Number(d.maxAcc) > Number(d.accepted)) line += " ⚠️ " + (Number(d.maxAcc) - Number(d.accepted)) + " Octopy-Nachrichten gelöscht";
@@ -272,6 +286,7 @@ function doPost(e) {
   if (b.type === "report") return out_(report_(b));
   if (b.type === "fleet_list") return out_(fleetList_(b));
   if (b.type === "fleet_uber") return out_(fleetUber_(b));
+  if (b.type === "fleet_done") return out_(fleetDone_(b));
   if (b.type === "fleet_set") { const f = fleetAuth_(b); return out_({ ok: !!f && fleetSetDriver_(f.code, String(b.tg_id), b.status === "ok" ? "ok" : "blocked") }); }
   if (!b.text || String(b.text).trim().length < 5) return out_({ ok: false, err: "short" });
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
