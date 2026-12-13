@@ -114,7 +114,7 @@ export function tiersHTML(st) {
       prov("Bolt", esc(t.boltMeta), BOLTP, l.bolt, t.open, false) +
       prov("FREE NOW", esc(t.freeMeta), route.fix ? eur(lang, route.fix) : t.inApp, LINKS.freenow, t.open, false, true)) +
     tier(t.t3, t.t3s,
-      (air ? prov("Welcome Pickups", esc(t.welcomeMeta), route.welcome ? `${route.welcome.day} € ${t.day} · ${route.welcome.night} € ${t.night}` : t.onReq, LINKS.welcome, t.book, true) : "") +
+      (air ? prov("Welcome Pickups", esc(t.welcomeMeta), route.welcome ? `${route.welcome.price} €` : t.onReq, LINKS.welcome, t.book, true) : "") +
       (route.wt ? prov("World Transfer", esc(t.wtMeta), route.wt, LINKS.wt, t.book, false, true) : "") +
       prov("Kiwitaxi", esc(t.kiwiMeta), t.onReq, LINKS.kiwitaxi, t.book, true, true) +
       prov("Daytrip", esc(t.daytripMeta), t.onReq, LINKS.daytrip, t.book, true, true)) +

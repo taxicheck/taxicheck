@@ -132,7 +132,7 @@ const DATA = {
   // Зоны фикс-цен: точка считается «в зоне», если ближе radius км
   ZONES: [["air", PLACES.air.lat, PLACES.air.lng, 3], ["hbf", PLACES.hbf.lat, PLACES.hbf.lng, 0.6], ["messe", PLACES.messe.lat, PLACES.messe.lng, 1.2]],
   REPORTS: REPORTS_URL,
-  UBER: { x: UBER.x, comfort: UBER.comfort, xl: 104, premium: 127 }, WT: [66, 72], WELCOME: [60, 79],
+  UBER: { x: UBER.x, comfort: UBER.comfort, xl: 104, premium: 127 }, WT: [66, 72], WELCOME: [100, 100],
   LINK: { bolt: lang === "de" ? "https://bolt.eu/de-de/rides/" : "https://bolt.eu/en-de/rides/", freenow: LINKS.freenow, wt: LINKS.wt, welcome: LINKS.welcome, daytrip: LINKS.daytrip },
   TARIF: { base: TARIFF.base, tiers: TARIFF.tiers.map(([u, r]) => [u === Infinity ? 1e9 : u, r]), perMin: TARIFF.perMin },
   TXT: { ...T, seats: [T.seats(4), T.seats(6), T.seats(8)], count: T.count("{n}"), tips: undefined, title: undefined, desc: undefined },
