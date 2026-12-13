@@ -158,6 +158,11 @@ function wk_(v) { return v instanceof Date ? Utilities.formatDate(v, Session.get
 function perMap_(j) { const m = {}; try { (typeof j === "string" ? JSON.parse(j || "[]") : (j || [])).forEach((x) => { m[String(x[0])] = Number(x[1]) || 0; }); } catch (e) {} return m; }
 function perArr_(m) { return Object.keys(m).sort().map((k) => [k, m[k]]); }
 const sum_ = (m) => Object.keys(m).reduce((a, k) => a + m[k], 0);
+function weekMax_(rows, id, code, week) {    // максимум по дням по всем строкам водителя за неделю (старые строки до обновления тоже учитываются)
+  const m = {};
+  rows.forEach((r) => { if (String(r[0]) === String(id) && r[1] === code && wk_(r[2]) === week) [r[5], r[7]].forEach((j) => { const p = perMap_(j); Object.keys(p).forEach((k) => { if (!(k in m) || p[k] > m[k]) m[k] = p[k]; }); }); });
+  return m;
+}
 function quotaRow_(s, id, code, week) {        // последняя строка этого водителя за неделю (старые дубли не трогаем)
   const r = rows_(s);
   for (let i = r.length - 1; i >= 0; i--) if (String(r[i][0]) === id && r[i][1] === code && wk_(r[i][2]) === week) return { row: i + 2, v: r[i] };
@@ -177,7 +182,7 @@ function report_(b) {
   try {
     const s = quotasSh_(), q = quotaRow_(s, id, f.code, week);
     // максимум по каждому дню: если водитель потом сотрёт сообщения Octopy, посчитанное не пропадёт
-    const max = q ? perMap_(q.v[7] || q.v[5]) : {};
+    const max = weekMax_(rows_(s), id, f.code, week);
     Object.keys(per).forEach((k) => { if (!(k in max) || per[k] > max[k]) max[k] = per[k]; });
     const maxJ = clean_(JSON.stringify(perArr_(max)).slice(0, 400), 400), perJ = clean_(JSON.stringify(perArr_(per)).slice(0, 400), 400);
     if (q) {
@@ -221,7 +226,7 @@ function fleetRows_(code) {
   const ds = rows_(driversSh_()).filter((r) => r[1] === code), qs = rows_(quotasSh_()).filter((r) => r[1] === code);
   return ds.map((r) => {
     const mine = qs.filter((q) => String(q[0]) === String(r[0])).sort((a, c) => (a[6] < c[6] ? 1 : -1))[0];
-    const max = mine ? perMap_(mine[7] || mine[5]) : {};
+    const max = mine ? weekMax_(qs, r[0], code, wk_(mine[2])) : {};
     return { id: String(r[0]), name: r[2], username: r[3], status: r[4], consent: !!r[5],
       week: mine ? wk_(mine[2]) : "", accepted: mine ? mine[3] : null, done: mine ? mine[4] : null, per: mine ? mine[5] : "",
       maxPer: mine ? JSON.stringify(perArr_(max)) : "", maxAcc: mine ? Math.max(sum_(max), Number(mine[3]) || 0) : null,
