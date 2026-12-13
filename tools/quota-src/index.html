@@ -114,6 +114,12 @@
       <input id="in-done" type="number" inputmode="numeric" min="0" data-ph="done_ph">
       <div id="result" class="result"></div>
     </div>
+    <div class="card" id="addfleet" hidden>
+      <label for="in-fleet2" data-t="fleet_label"></label>
+      <input id="in-fleet2" type="text" autocapitalize="characters" autocomplete="off" data-ph="fleet_ph" style="text-transform:uppercase">
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><input id="in-consent2" type="checkbox" style="width:22px;height:22px;flex:none"><span data-t="consent"></span></label>
+      <button id="btn-fleet2" data-t="add_fleet"></button>
+    </div>
     <p class="small" id="status"></p>
     <div class="row">
       <button id="btn-refresh" data-t="refresh"></button>

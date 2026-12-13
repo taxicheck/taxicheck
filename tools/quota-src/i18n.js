@@ -6,6 +6,7 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    add_fleet: "Добавить код фирмы",
     steps_title: "Как войти:",
     s1: "Нажмите внизу «Войти через Telegram».",
     s2: "Введите номер телефона, на который зарегистрирован Telegram (например +49 157 1234567; можно и 0157…).",
@@ -64,6 +65,7 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    add_fleet: "Firmencode hinzufügen",
     steps_title: "So meldest du dich an:",
     s1: "Tippe unten auf „Mit Telegram anmelden“.",
     s2: "Gib deine Handynummer ein, mit der du in Telegram bist (z. B. +49 157 1234567; 0157… geht auch).",
@@ -122,6 +124,7 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    add_fleet: "Add company code",
     steps_title: "How to sign in:",
     s1: "Tap “Log in with Telegram” below.",
     s2: "Enter the phone number your Telegram uses (e.g. +49 157 1234567; 0157… also works).",

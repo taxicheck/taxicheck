@@ -272,10 +272,11 @@ async function openMain() {
   show("screen-loading");
   let st;
   try { st = await checkAccess(); } catch (e) { err(t("err_access")); show("screen-wait"); return; }
-  if (st === "nofleet") { LS.del("tq_fleet"); err(t("err_nofleet")); show("screen-intro"); return; }
+  if (st === "nofleet") { LS.del("tq_fleet"); await openMain(); err(t("err_nofleet")); return; }
   if (st === "blocked" || st === "killed") { show("screen-blocked"); try { await client.invoke(new Api.auth.LogOut()); } catch {} LS.del("tq_session"); return; }
   if (st !== "ok") { show("screen-wait"); return; }
   show("screen-main");
+  $("addfleet").hidden = !!LS.get("tq_fleet");
   $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");
   await refresh();
 }
@@ -303,6 +304,13 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-logout").onclick = logout;
   $("btn-check").onclick = openMain;
   $("btn-logout2").onclick = logout;
+  $("btn-fleet2").onclick = async () => {
+    const code = ($("in-fleet2").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!code) return;
+    if (!$("in-consent2").checked) { err(t("need_consent")); return; }
+    LS.set("tq_fleet", code); LS.set("tq_consent", "1"); $("in-fleet").value = code; $("in-consent").checked = true;
+    await openMain();
+  };
   $("btn-back").onclick = () => { LS.del("tq_pending"); LS.del("tq_session"); location.reload(); };
   $("in-done").oninput = calc;
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
