@@ -237,6 +237,8 @@ async function refresh() {
   try {
     const since = weekStart();
     const { total, perDay } = await countAccepted(since);
+    const pk = "tq_prevacc_" + weekKey(since);
+    if (!LS.get(pk)) { try { const [w] = await countWeeks(1); if (w.total) LS.set(pk, String(w.total)); } catch (_) {} }
     lastReport = { since, total, perDay, at: new Date() };
     renderReport(lastReport);
   } catch (e) {
@@ -301,8 +303,9 @@ function calc() {
   LS.set(weekKey(lastReport.since) + "_s", sv);
   const st = parseFloat(sv);
   if (!isNaN(st) && st >= 0 && st <= 100) {   // Start-Quote zählt so viel wie die laufende Woche
-    const comb = (st * acc / 100 + done) / (2 * acc) * 100;
-    box.innerHTML += `<br><b>${t("with_start", { s: sv })}: ${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(comb)} %</b>`;
+    const W = Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 150;   // Gewicht = angenommene Aufträge der Vorwoche
+    const comb = (st * W / 100 + done) / (W + acc) * 100;
+    box.innerHTML += `<br><b>${t("with_start", { s: sv })}: ${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(comb)} %</b><br><span class="small">${t("start_base", { w: W })}</span>`;
     if (comb < 50) box.className = "result bad";
   }
 }

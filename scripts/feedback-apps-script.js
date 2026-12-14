@@ -243,10 +243,13 @@ function fleetRows_(code) {
   return ds.map((r) => {
     const mine = qs.filter((q) => String(q[0]) === String(r[0])).sort((a, c) => (a[6] < c[6] ? 1 : -1))[0];
     const max = mine ? weekMax_(qs, r[0], code, wk_(mine[2])) : {};
+    let prevAcc = 0;                            // принятые за прошлую неделю — вес стартовой квоты
+    if (mine) { const d = new Date(wk_(mine[2]) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 7); const pw = d.toISOString().slice(0, 10);
+      prevAcc = sum_(weekMax_(qs, r[0], code, pw)); qs.forEach((q) => { if (String(q[0]) === String(r[0]) && wk_(q[2]) === pw) prevAcc = Math.max(prevAcc, Number(q[3]) || 0); }); }
     return { id: String(r[0]), name: r[2], username: r[3], status: r[4], consent: !!r[5],
       week: mine ? wk_(mine[2]) : "", accepted: mine ? mine[3] : null, done: mine ? mine[4] : null, per: mine ? mine[5] : "",
       maxPer: mine ? JSON.stringify(perArr_(max)) : "", maxAcc: mine ? Math.max(sum_(max), Number(mine[3]) || 0) : null,
-      uber: mine && mine.length > 8 ? mine[8] : "", doneBoss: mine && mine.length > 9 ? mine[9] : "", start: mine && mine.length > 10 ? mine[10] : "", at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
+      uber: mine && mine.length > 8 ? mine[8] : "", doneBoss: mine && mine.length > 9 ? mine[9] : "", start: mine && mine.length > 10 ? mine[10] : "", prevAcc: prevAcc, at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
   });
 }
 function fleetList_(b) {
