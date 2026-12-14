@@ -88,6 +88,7 @@ function card(d) {
     } else { line = `${t("acc")}: 0`; }
   }
   let days = "";
+  const st = isCur && d.start !== "" && d.start != null ? Number(d.start) : "";
   if (cur) {
     const pj = (j) => { try { return typeof j === "string" ? JSON.parse(j || "[]") : (j || []); } catch { return []; } };
     const per = pj(d.per), maxPer = pj(d.maxPer), now = Object.fromEntries(per.map(([k,n]) => [k, Number(n)]));
@@ -98,12 +99,11 @@ function card(d) {
       (accMax > accNow ? `<div class="warnline">${t("deleted",{n:accMax-accNow,m:accMax})}</div>` : "");
     const u = d.uber === "" || d.uber == null ? "" : Number(d.uber), dn = dEff;
     if (u !== "" && dn != null && accMax) { const a = Math.round(1000*dn/accMax)/10; days += `<div class="muted" style="margin-top:6px">${t("diff",{a:a,u:u,d:Math.round(10*(a-u))/10})}</div>`; }
-    const st = d.start === "" || d.start == null ? "" : Number(d.start);
     if (st !== "" && dn != null && accMax) { const p = (st*accMax/100 + dn)/(2*accMax)*100; days += `<div style="margin-top:6px;font-weight:700;color:${p < 50 ? "var(--bad)" : "var(--ok)"}">${t("withstart",{s:st,p:new Intl.NumberFormat(lang,{maximumFractionDigits:1}).format(p)})}</div>`; }
-    days += `<div class="uber"><label>${t("startl")}</label><input type="text" inputmode="decimal" data-sid="${esc(d.id)}" value="${st}"><button class="secondary" data-ssave="${esc(d.id)}">${t("save")}</button></div>`;
     days += `<div class="uber"><label>${t("uber")}</label><input type="text" inputmode="decimal" data-uid="${esc(d.id)}" value="${u === "" ? "" : u}"><button class="secondary" data-usave="${esc(d.id)}">${t("save")}</button></div>`;
   }
   if (d.status === "ok") {
+    days += `<div class="uber"><label>${t("startl")}</label><input type="text" inputmode="decimal" data-sid="${esc(d.id)}" value="${st}"><button class="secondary" data-ssave="${esc(d.id)}">${t("save")}</button></div>`;
     const drv = d.done === "" || d.done == null ? "" : Number(d.done);
     days += `<div class="uber"><label>${t("bossdone")}${boss != null && drv !== "" && drv !== boss ? ` <span style="color:var(--warn)">(${t("drvsays",{n:drv})})</span>` : ""}</label><input type="text" inputmode="numeric" data-did="${esc(d.id)}" value="${boss != null ? boss : ""}"><button class="secondary" data-dsave="${esc(d.id)}">${t("save")}</button></div>`;
   }
