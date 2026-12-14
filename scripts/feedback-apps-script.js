@@ -62,7 +62,7 @@ function accRequest_(b) {
   if (!id) return { status: "error" };
   if (killed_()) return { status: "killed" };
   if (b.fleet) return fleetJoin_(b, id);
-  if (id === String(P.getProperty("OWNER_CHAT_ID"))) return { status: "ok" };
+  if (id === String(P.getProperty("OWNER_CHAT_ID"))) return { status: "ok", owner: true };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const s = accSheet_(), f = accFind_(id);
@@ -169,11 +169,13 @@ function quotaRow_(s, id, code, week) {        // последняя строк�
   return null;
 }
 function report_(b) {
-  const id = String(b.tg_id || "").replace(/\D/g, ""), f = fleet_(b.fleet);
+  const id = String(b.tg_id || "").replace(/\D/g, "");
+  const isOwn = b.fleet === "OWNER" && id && id === String(P.getProperty("OWNER_CHAT_ID"));   // личные цифры владельца
+  const f = isOwn ? { code: "OWNER" } : fleet_(b.fleet);
   if (!id || !f) return { ok: false };
   if (killed_()) return { ok: false, status: "killed" };
-  if (fleetOff_(f.code)) return { ok: false, status: "killed" };
-  const d = driver_(id, f.code);
+  if (!isOwn && fleetOff_(f.code)) return { ok: false, status: "killed" };
+  const d = isOwn ? { status: "ok" } : driver_(id, f.code);
   if (!d || d.status !== "ok") { alert_("r" + id, "Данные квоты пришли от водителя без доступа (фирма " + f.code + ", Telegram ID " + id + ")"); return { ok: false, status: d ? d.status : "none" }; }
   const week = clean_(b.week, 20).replace(/^'/, ""), acc = Math.max(0, Math.min(5000, Number(b.accepted) || 0));
   let done = b.done === "" || b.done == null ? "" : Math.max(0, Math.min(5000, Number(b.done) || 0));

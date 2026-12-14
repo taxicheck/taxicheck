@@ -223,7 +223,7 @@ function renderReport(r) {
 }
 
 function sendReport() {
-  const fleet = LS.get("tq_fleet");
+  const fleet = LS.get("tq_fleet") || (isOwner ? "OWNER" : "");
   if (!fleet || !lastReport || !me) return;
   clearTimeout(reportTimer);
   reportTimer = setTimeout(() => {
@@ -256,14 +256,14 @@ function calc() {
 }
 
 let me = null;
-let fleetName = "";
+let fleetName = "", isOwner = false;
 let reportTimer = null;
 async function checkAccess() {
   if (!me) me = await client.getMe();
   const body = { type: "access", tg_id: String(me.id), name: [me.firstName, me.lastName].filter(Boolean).join(" "), username: me.username || "", fleet: LS.get("tq_fleet") || "", consent: LS.get("tq_consent") === "1" };
   const r = await fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
   const j = await r.json();
-  fleetName = j.fleet || "";
+  fleetName = j.fleet || ""; isOwner = !!j.owner;
   return j.status;
 }
 
