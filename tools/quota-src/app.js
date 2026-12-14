@@ -187,6 +187,49 @@ async function countAccepted(since) {
   return { total, perDay: [...perDay.entries()].sort() };
 }
 
+// ---------- Vorwochen: angenommen je Uber-Woche (Mo 04:00 – Mo 04:00), durchgeführt trägt man aus Uber Driver ein ----------
+async function countWeeks(n) {
+  const entity = await client.getEntity(BOT), cur = weekStart();
+  const weeks = []; for (let i = 1; i <= n; i++) weeks.push({ since: new Date(cur.getTime() - i * 7 * 864e5), until: new Date(cur.getTime() - (i - 1) * 7 * 864e5), total: 0, per: new Map() });
+  const oldest = weeks[weeks.length - 1].since;
+  for await (const m of client.iterMessages(entity, { limit: 5000 })) {
+    const d = new Date(m.date * 1000);
+    if (d < oldest) break;
+    if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
+    const w = weeks.find((x) => d >= x.since && d < x.until); if (!w) continue;
+    w.total++; const k = d.toISOString().slice(0, 10); w.per.set(k, (w.per.get(k) || 0) + 1);
+  }
+  return weeks;
+}
+let histWeeks = [];
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function renderHist() {
+  const fd = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }), nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+  $("hist-body").innerHTML = histWeeks.map((w, i) => {
+    const v = LS.get(weekKey(w.since)) || "";
+    const pct = v !== "" && w.total ? nf.format(100 * Number(v) / w.total) + " %" : "–";
+    return `<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><div style="flex:1"><b>${fd.format(w.since)}–${fd.format(new Date(w.until.getTime() - 864e5))}</b><br><span class="small">${t("accepted_label")}: ${w.total}</span></div><input data-hw="${i}" type="number" inputmode="numeric" min="0" style="width:90px" placeholder="${t("hist_done")}" value="${v}"><b style="width:64px;text-align:right">${pct}</b></div>`;
+  }).join("");
+  let a = 0, d = 0, ok = true;
+  histWeeks.forEach((w) => { const v = LS.get(weekKey(w.since)); if (v === null || v === "") ok = false; else { a += w.total; d += Number(v); } });
+  $("hist-sum").innerHTML = ok && a ? `<b>${t("hist_sum", { n: histWeeks.length })}: ${nf.format(100 * d / a)} %</b> (${d}/${a})` : t("hist_need");
+  $("hist-body").querySelectorAll("input[data-hw]").forEach((inp) => inp.onchange = () => {
+    const w = histWeeks[+inp.dataset.hw]; LS.set(weekKey(w.since), inp.value.trim()); renderHist(); sendHist(w);
+  });
+}
+function sendHist(w) {                       // nur der Inhaber schickt Vorwochen an den Server (Fahrer-Seiten bleiben unberührt)
+  if (!isOwner || !me) return;
+  const v = LS.get(weekKey(w.since)) || "";
+  const body = { type: "report", tg_id: String(me.id), fleet: "OWNER", week: ymd(w.since), accepted: w.total, done: v === "" ? "" : Number(v), per: [...w.per.entries()].sort() };
+  fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).catch(() => {});
+}
+async function showHist() {
+  err(""); $("btn-hist").disabled = true; $("status").textContent = t("loading");
+  try { histWeeks = await countWeeks(4); $("hist").hidden = false; renderHist(); histWeeks.forEach(sendHist); $("hist").scrollIntoView({ behavior: "smooth" }); }
+  catch (e) { err(t("err_generic") + " " + (e?.errorMessage || e?.message || e)); }
+  finally { $("btn-hist").disabled = false; $("status").textContent = ""; }
+}
+
 async function refresh() {
   err("");
   $("btn-refresh").disabled = true;
@@ -304,6 +347,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-logout").onclick = logout;
   $("btn-check").onclick = openMain;
   $("btn-logout2").onclick = logout;
+  $("btn-hist").onclick = showHist;
   $("btn-fleet2").onclick = async () => {
     const code = ($("in-fleet2").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (!code) return;

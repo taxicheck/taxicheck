@@ -6,6 +6,12 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    hist_btn: "Последние 4 недели",
+    hist_title: "Последние 4 недели Uber (пн 04:00 – пн 04:00)",
+    hist_hint: "Принятые приложение считает из Octopy. Выполненные впишите из Uber Driver (Доходы → неделя).",
+    hist_done: "выполн.",
+    hist_sum: "Вместе за {n} недели",
+    hist_need: "Для общей квоты впишите «выполнено» у каждой недели.",
     add_fleet: "Добавить код фирмы",
     steps_title: "Как войти:",
     s1: "Нажмите внизу «Войти через Telegram».",
@@ -65,6 +71,12 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    hist_btn: "Letzte 4 Wochen ansehen",
+    hist_title: "Letzte 4 Uber-Wochen (Mo 04:00 – Mo 04:00)",
+    hist_hint: "Angenommen zählt die App aus Octopy. Durchgeführt bitte aus der Uber-Driver-App (Einnahmen → Woche) eintragen.",
+    hist_done: "durchgef.",
+    hist_sum: "Zusammen {n} Wochen",
+    hist_need: "Für die Gesamtquote bei jeder Woche „durchgeführt“ eintragen.",
     add_fleet: "Firmencode hinzufügen",
     steps_title: "So meldest du dich an:",
     s1: "Tippe unten auf „Mit Telegram anmelden“.",
@@ -124,6 +136,12 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    hist_btn: "Last 4 weeks",
+    hist_title: "Last 4 Uber weeks (Mon 04:00 – Mon 04:00)",
+    hist_hint: "Accepted is counted from Octopy. Enter completed trips from the Uber Driver app (Earnings → week).",
+    hist_done: "done",
+    hist_sum: "Together {n} weeks",
+    hist_need: "Enter “completed” for each week to see the total quota.",
     add_fleet: "Add company code",
     steps_title: "How to sign in:",
     s1: "Tap “Log in with Telegram” below.",

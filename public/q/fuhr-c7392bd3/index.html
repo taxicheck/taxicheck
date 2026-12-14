@@ -120,7 +120,14 @@
       <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><input id="in-consent2" type="checkbox" style="width:22px;height:22px;flex:none"><span data-t="consent"></span></label>
       <button id="btn-fleet2" data-t="add_fleet"></button>
     </div>
+    <div class="card" id="hist" hidden>
+      <label data-t="hist_title"></label>
+      <p class="small" data-t="hist_hint"></p>
+      <div id="hist-body"></div>
+      <div id="hist-sum" class="result"></div>
+    </div>
     <p class="small" id="status"></p>
+    <button id="btn-hist" class="secondary" data-t="hist_btn" style="margin-bottom:8px"></button>
     <div class="row">
       <button id="btn-refresh" data-t="refresh"></button>
       <button id="btn-logout" class="secondary" data-t="logout"></button>
