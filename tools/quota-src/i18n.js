@@ -6,7 +6,8 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
-    start_label: "Квота Uber на начало недели, % (необязательно)",
+    more: "Ещё: квота на старте, последние 4 недели",
+    start_label: "Квота Uber в понедельник, %",
     start_ph: "например, 50",
     with_start: "С учётом старта {s} %",
     hist_btn: "Последние 4 недели",
@@ -74,7 +75,8 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
-    start_label: "Uber-Quote zu Wochenbeginn, % (optional)",
+    more: "Mehr: Startquote, letzte 4 Wochen",
+    start_label: "Uber-Quote am Montag, %",
     start_ph: "z. B. 50",
     with_start: "Mit Startquote {s} %",
     hist_btn: "Letzte 4 Wochen ansehen",
@@ -142,7 +144,8 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
-    start_label: "Uber rate at week start, % (optional)",
+    more: "More: start rate, last 4 weeks",
+    start_label: "Uber rate on Monday, %",
     start_ph: "e.g. 50",
     with_start: "With start rate {s} %",
     hist_btn: "Last 4 weeks",
