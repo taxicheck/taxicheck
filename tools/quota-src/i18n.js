@@ -6,6 +6,9 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    start_label: "Квота Uber на начало недели, % (необязательно)",
+    start_ph: "например, 50",
+    with_start: "С учётом старта {s} %",
     hist_btn: "Последние 4 недели",
     hist_title: "Последние 4 недели Uber (пн 04:00 – пн 04:00)",
     hist_hint: "Принятые приложение считает из Octopy. Выполненные впишите из Uber Driver (Доходы → неделя).",
@@ -71,6 +74,9 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    start_label: "Uber-Quote zu Wochenbeginn, % (optional)",
+    start_ph: "z. B. 50",
+    with_start: "Mit Startquote {s} %",
     hist_btn: "Letzte 4 Wochen ansehen",
     hist_title: "Letzte 4 Uber-Wochen (Mo 04:00 – Mo 04:00)",
     hist_hint: "Angenommen zählt die App aus Octopy. Durchgeführt bitte aus der Uber-Driver-App (Einnahmen → Woche) eintragen.",
@@ -136,6 +142,9 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    start_label: "Uber rate at week start, % (optional)",
+    start_ph: "e.g. 50",
+    with_start: "With start rate {s} %",
     hist_btn: "Last 4 weeks",
     hist_title: "Last 4 Uber weeks (Mon 04:00 – Mon 04:00)",
     hist_hint: "Accepted is counted from Octopy. Enter completed trips from the Uber Driver app (Earnings → week).",

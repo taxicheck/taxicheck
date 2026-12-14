@@ -262,6 +262,7 @@ function renderReport(r) {
   $("status").textContent = t("updated", { d: fmtTime.format(r.at) });
   const saved = LS.get(weekKey(r.since));
   if (saved !== null && $("in-done").value === "") $("in-done").value = saved;
+  { const ss = LS.get(weekKey(r.since) + "_s"); if (ss !== null && $("in-start").value === "") $("in-start").value = ss; }
   calc();
 }
 
@@ -295,6 +296,14 @@ function calc() {
   } else {
     box.className = "result bad";
     box.innerHTML = `<b>${t("quota")}: ${pctTxt} %</b><br>${t("below", { n: -reserve })}`;
+  }
+  const sv = $("in-start").value.trim().replace(",", ".");
+  LS.set(weekKey(lastReport.since) + "_s", sv);
+  const st = parseFloat(sv);
+  if (!isNaN(st) && st >= 0 && st <= 100) {   // Start-Quote zählt so viel wie die laufende Woche
+    const comb = (st * acc / 100 + done) / (2 * acc) * 100;
+    box.innerHTML += `<br><b>${t("with_start", { s: sv })}: ${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(comb)} %</b>`;
+    if (comb < 50) box.className = "result bad";
   }
 }
 
@@ -357,6 +366,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   };
   $("btn-back").onclick = () => { LS.del("tq_pending"); LS.del("tq_session"); location.reload(); };
   $("in-done").oninput = calc;
+  $("in-start").oninput = calc;
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
   try {
     const pf = (new URLSearchParams(location.search).get("f") || (location.hash.match(/[#&]f=([^&]+)/) || [])[1] || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
