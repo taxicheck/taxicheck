@@ -6,7 +6,8 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
-    start_base: "Старт учтён с весом прошлой недели: {w} принятых",
+    week_only: "только эта неделя {p} %",
+    start_base: "база прошлой недели: {w} принятых",
     more: "Ещё: квота на старте, последние 4 недели",
     start_label: "Квота Uber в понедельник, %",
     start_ph: "например, 50",
@@ -76,7 +77,8 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
-    start_base: "Startquote gewichtet mit {w} angenommenen Aufträgen der Vorwoche",
+    week_only: "nur diese Woche {p} %",
+    start_base: "Basis Vorwoche: {w} angenommene",
     more: "Mehr: Startquote, letzte 4 Wochen",
     start_label: "Uber-Quote am Montag, %",
     start_ph: "z. B. 50",
@@ -146,7 +148,8 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
-    start_base: "Start rate weighted by last week’s {w} accepted orders",
+    week_only: "this week only {p} %",
+    start_base: "last week base: {w} accepted",
     more: "More: start rate, last 4 weeks",
     start_label: "Uber rate on Monday, %",
     start_ph: "e.g. 50",

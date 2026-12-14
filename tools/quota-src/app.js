@@ -285,29 +285,24 @@ function calc() {
   const box = $("result");
   const done = parseInt($("in-done").value, 10);
   if (!lastReport) return;
+  const sv = $("in-start").value.trim().replace(",", ".");
+  LS.set(weekKey(lastReport.since) + "_s", sv);
   if (isNaN(done)) { box.className = "result"; box.textContent = t("enter_done"); return; }
   LS.set(weekKey(lastReport.since), String(done));
   const acc = lastReport.total;
   if (acc === 0) { box.className = "result"; box.textContent = t("no_orders"); return; }
-  const pct = (100 * done) / acc;
-  const reserve = 2 * done - acc;
-  const pctTxt = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(pct);
-  if (reserve >= 0) {
-    box.className = "result " + (reserve <= 3 ? "warn" : "ok");
-    box.innerHTML = `<b>${t("quota")}: ${pctTxt} %</b><br>${t("reserve", { n: reserve })}`;
-  } else {
-    box.className = "result bad";
-    box.innerHTML = `<b>${t("quota")}: ${pctTxt} %</b><br>${t("below", { n: -reserve })}`;
-  }
-  const sv = $("in-start").value.trim().replace(",", ".");
-  LS.set(weekKey(lastReport.since) + "_s", sv);
-  const st = parseFloat(sv);
-  if (!isNaN(st) && st >= 0 && st <= 100) {   // Start-Quote zählt so viel wie die laufende Woche
-    const W = Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 150;   // Gewicht = angenommene Aufträge der Vorwoche
-    const comb = (st * W / 100 + done) / (W + acc) * 100;
-    box.innerHTML += `<br><b>${t("with_start", { s: sv })}: ${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(comb)} %</b><br><span class="small">${t("start_base", { w: W })}</span>`;
-    if (comb < 50) box.className = "result bad";
-  }
+  const nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+  const st = parseFloat(sv), hasStart = sv !== "" && !isNaN(st) && st >= 0 && st <= 100;
+  // mit Startquote: Vorwoche (W angenommene) zählt mit ihrer Quote st, dazu die laufende Woche
+  const W = hasStart ? (Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 150) : 0;
+  const C = (hasStart ? st * W / 100 : 0) + done, T = W + acc;
+  const pct = (100 * C) / T, slack = 2 * C - T;
+  const reserve = slack >= 0 ? Math.floor(slack) : -Math.ceil(-slack);
+  const head = hasStart ? t("with_start", { s: sv }) : t("quota");
+  let html = `<b>${head}: ${nf.format(pct)} %</b><br>` + (reserve >= 0 ? t("reserve", { n: reserve }) : t("below", { n: -reserve }));
+  if (hasStart) html += `<br><span class="small">${t("week_only", { p: nf.format(100 * done / acc) })} · ${t("start_base", { w: W })}</span>`;
+  box.className = "result " + (reserve < 0 ? "bad" : reserve <= 3 ? "warn" : "ok");
+  box.innerHTML = html;
 }
 
 let me = null;
@@ -331,7 +326,7 @@ async function openMain() {
   if (st === "blocked" || st === "killed") { show("screen-blocked"); try { await client.invoke(new Api.auth.LogOut()); } catch {} LS.del("tq_session"); return; }
   if (st !== "ok") { show("screen-wait"); return; }
   show("screen-main");
-  $("addfleet").hidden = !!LS.get("tq_fleet");
+  $("addfleet").hidden = !!LS.get("tq_fleet") || isOwner;
   $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");
   await refresh();
 }
