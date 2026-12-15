@@ -318,7 +318,7 @@ function calc() {
   }
   const r = res(C, T);
   box.className = "result " + (r < 0 ? "bad" : r <= 3 ? "warn" : "ok");
-  box.innerHTML = `<span class="small">${t("cur_quota")}</span><div class="big">${pc(C, T)}</div>`;
+  box.innerHTML = `<span class="small">${t("cur_quota")}</span><div class="big">${pc(C, T)}</div><div>${t("wk_line", { a: acc, d: done })}</div>`;
   more.innerHTML = `<b>${txt(r)}</b><br><br>` +
     `${t("this_week")}: <b>${pc(K * done, acc)}</b> · ${txt(res(K * done, acc))}<br>` +
     `${t("raw_week")}: ${pc(done, acc)} (${done}/${acc})<br>` +

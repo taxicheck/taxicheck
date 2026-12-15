@@ -6,6 +6,7 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    wk_line: "Эта неделя: принято {a} · выполнено {d}",
     cur_quota: "Ваша квота Uber сейчас",
     details: "Подробнее: запас, эта неделя, заказы",
     raw_week: "Без поправки (по Octopy)",
@@ -87,6 +88,7 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    wk_line: "Diese Woche: angenommen {a} · durchgeführt {d}",
     cur_quota: "Deine Uber-Quote jetzt",
     details: "Details: Puffer, diese Woche, Aufträge",
     raw_week: "Ohne Korrektur (Octopy)",
@@ -168,6 +170,7 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    wk_line: "This week: accepted {a} · completed {d}",
     cur_quota: "Your Uber rate now",
     details: "Details: buffer, this week, orders",
     raw_week: "Without correction (Octopy)",
