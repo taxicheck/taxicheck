@@ -305,8 +305,10 @@ function calc() {
   let C, T, how;
   if (prevWeeks && prevWeeks.length === 2 && prevWeeks.every((w) => w.total > 0 && dv(w) !== null)) {
     // Uber rechnet über die letzten 14 Tage (geprüft an 3 Montagsmeldungen)
-    const [w1, w2] = prevWeeks, f = Math.min(1, Math.max(0, (Date.now() - lastReport.since.getTime()) / (7 * 864e5)));
-    T = acc + w1.total + (1 - f) * w2.total; C = K * (done + dv(w1) + (1 - f) * dv(w2)); how = t("uber_est_note");
+    // aus der vorletzten Woche nur die Tage, die noch in den letzten 14 Tagen liegen; durchgeführt anteilig
+    const [w1, w2] = prevWeeks, from = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+    let kept = 0; w2.per.forEach((n, day) => { if (day >= from) kept += n; });
+    T = acc + w1.total + kept; C = K * (done + dv(w1) + dv(w2) * kept / w2.total); how = t("uber_est_note");
   } else {
     const st = parseFloat(sv);
     if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
