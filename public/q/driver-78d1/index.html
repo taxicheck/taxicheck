@@ -104,15 +104,18 @@
   <section id="screen-main" hidden>
     <div class="card">
       <p class="small" id="me"></p>
-      <p class="small" id="week"></p>
-      <label data-t="accepted_label"></label>
-      <div class="big" id="accepted">–</div>
-      <ul id="days"></ul>
+      <div id="result" class="result"></div>
+      <details id="det" style="margin-top:10px"><summary class="small" data-t="details" style="cursor:pointer"></summary>
+        <div id="result-more" style="margin-top:8px"></div>
+        <p class="small" id="week" style="margin-top:12px"></p>
+        <label data-t="accepted_label"></label>
+        <div class="big" id="accepted" style="font-size:28px">–</div>
+        <ul id="days"></ul>
+      </details>
     </div>
     <div class="card">
       <label for="in-done" data-t="done_label"></label>
       <input id="in-done" type="number" inputmode="numeric" min="0" data-ph="done_ph">
-      <div id="result" class="result"></div>
       <details id="more" style="margin-top:10px"><summary class="small" data-t="more" style="cursor:pointer"></summary>
         <label for="in-start" data-t="start_label" style="margin-top:10px"></label>
         <input id="in-start" type="text" inputmode="decimal" data-ph="start_ph">
@@ -137,9 +140,9 @@
       <button id="btn-logout" class="secondary" data-t="logout"></button>
     </div>
     <p class="small" style="margin-top:14px" data-t="intro3"></p>
-    <p class="small" style="opacity:.6">v15.12c</p>
+    <p class="small" style="opacity:.6">v15.12d</p>
   </section>
 </div>
-<script src="app.js?v=1512c"></script>
+<script src="app.js?v=1512d"></script>
 </body>
 </html>

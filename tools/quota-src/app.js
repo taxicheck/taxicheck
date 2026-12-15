@@ -286,11 +286,12 @@ function sendReport() {
 
 function calc() {
   sendReport();
-  const box = $("result");
+  const box = $("result"), more = $("result-more");
   const done = parseInt($("in-done").value, 10);
   if (!lastReport) return;
   const sv = $("in-start").value.trim().replace(",", ".");
   LS.set(weekKey(lastReport.since) + "_s", sv);
+  more.innerHTML = "";
   if (isNaN(done)) { box.className = "result"; box.textContent = t("enter_done"); return; }
   LS.set(weekKey(lastReport.since), String(done));
   const acc = lastReport.total;
@@ -299,30 +300,27 @@ function calc() {
   // C = Zähler in Uber-Werten (K × durchgeführt bzw. Startquote × Basis), T = angenommene laut Octopy
   const res = (C, T) => { const sl = 2 * C - T; return sl >= 0 ? Math.floor(sl) : -Math.ceil(-sl / (2 * K - 1)); };
   const txt = (r) => (r >= 0 ? t("reserve", { n: r }) : t("below", { n: -r }));
-  const block = (title, C, T, note, main) => {
-    const r = res(C, T);
-    if (main) box.className = "result " + (r < 0 ? "bad" : r <= 3 ? "warn" : "ok");
-    return `<b style="${main ? "font-size:1.25em" : ""}">${title}: ${nf.format(100 * C / T)} %</b><br>${txt(r)}${note ? `<br><span class="small">${note}</span>` : ""}`;
-  };
-  const sep = (h) => `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2c4060">${h}</div>`;
+  const pc = (C, T) => nf.format(100 * C / T) + " %";
   const dv = (w) => { const v = LS.get(weekKey(w.since)); return v === null || v === "" ? null : Number(v); };
-  const week = block(t("this_week"), K * done, acc, "", false);
-  // 1) Hauptzahl: Uber-Quote über die letzten 14 Tage (Uber rechnet so, geprüft an 3 Montagsmeldungen)
+  let C, T, how;
   if (prevWeeks && prevWeeks.length === 2 && prevWeeks.every((w) => w.total > 0 && dv(w) !== null)) {
+    // Uber rechnet über die letzten 14 Tage (geprüft an 3 Montagsmeldungen)
     const [w1, w2] = prevWeeks, f = Math.min(1, Math.max(0, (Date.now() - lastReport.since.getTime()) / (7 * 864e5)));
-    const A = acc + w1.total + (1 - f) * w2.total, D = done + dv(w1) + (1 - f) * dv(w2);
-    box.innerHTML = block(t("uber_est"), K * D, A, t("uber_est_note"), true) + sep(week);
-    return;
+    T = acc + w1.total + (1 - f) * w2.total; C = K * (done + dv(w1) + (1 - f) * dv(w2)); how = t("uber_est_note");
+  } else {
+    const st = parseFloat(sv);
+    if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
+      const W = Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 150;
+      T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { w: W });
+    } else { T = acc; C = K * done; how = t("k_note"); }
   }
-  // 2) sonst: mit der Uber-Quote vom Montag; Gewicht = angenommene der Vorwoche
-  const st = parseFloat(sv);
-  if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
-    const W = Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 150;
-    box.innerHTML = block(t("with_start", { s: sv }), st * W / 100 + K * done, W + acc, t("est_note", { w: W }), true) + sep(week);
-    return;
-  }
-  // 3) nur diese Woche
-  box.innerHTML = block(t("this_week"), K * done, acc, t("k_note"), true);
+  const r = res(C, T);
+  box.className = "result " + (r < 0 ? "bad" : r <= 3 ? "warn" : "ok");
+  box.innerHTML = `<span class="small">${t("cur_quota")}</span><div class="big">${pc(C, T)}</div>`;
+  more.innerHTML = `<b>${txt(r)}</b><br><br>` +
+    `${t("this_week")}: <b>${pc(K * done, acc)}</b> · ${txt(res(K * done, acc))}<br>` +
+    `${t("raw_week")}: ${pc(done, acc)} (${done}/${acc})<br>` +
+    `<span class="small">${how}</span>`;
 }
 
 let me = null;
