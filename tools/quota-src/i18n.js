@@ -6,8 +6,9 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    k_note: "С поправкой 0,937 под цифры Uber",
     uber_est: "Квота Uber (расчёт)",
-    uber_est_note: "Последние 14 дней, с поправкой 0,937 под цифры Uber",
+    uber_est_note: "Как считает Uber: последние 14 дней, поправка 0,937",
     this_week: "Эта неделя",
     est_note: "Оценка квоты Uber: старт учтён с весом {w} заказов прошлой недели",
     hist_miss: "Недель без данных Octopy: {n} — не учтены",
@@ -73,7 +74,7 @@ export const T = {
     done_ph: "Число",
     quota: "Квота",
     reserve: "Запас: ещё {n} принятых без выполнения до 50 %.",
-    below: "Ниже 50 %: нужно выполнить подряд ещё {n} поездок без отмен.",
+    below: "Ниже 50 %: нужно выполнить подряд без отмен ещё поездок: {n}.",
     enter_done: "Введите число выполненных поездок из Uber Driver.",
     no_orders: "На этой неделе принятых заказов пока нет.",
     refresh: "Обновить",
@@ -83,8 +84,9 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    k_note: "Mit Korrektur 0,937 an Uber angepasst",
     uber_est: "Uber-Quote (Schätzung)",
-    uber_est_note: "Letzte 14 Tage, mit Korrektur 0,937 an Ubers Zahlen angepasst",
+    uber_est_note: "Wie Uber rechnet: letzte 14 Tage, Korrektur 0,937",
     this_week: "Diese Woche",
     est_note: "Schätzung der Uber-Quote: Startquote mit {w} Aufträgen der Vorwoche gewichtet",
     hist_miss: "{n} Woche(n) ohne Octopy-Daten – nicht mitgezählt",
@@ -160,8 +162,9 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    k_note: "Corrected by 0.937 to match Uber",
     uber_est: "Uber rate (estimate)",
-    uber_est_note: "Last 14 days, corrected by 0.937 to match Uber",
+    uber_est_note: "As Uber counts: last 14 days, correction 0.937",
     this_week: "This week",
     est_note: "Uber rate estimate: start rate weighted by last week’s {w} orders",
     hist_miss: "{n} week(s) without Octopy data – not counted",

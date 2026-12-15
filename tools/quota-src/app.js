@@ -202,20 +202,20 @@ async function countWeeks(n) {
   return weeks;
 }
 let histWeeks = [];
-let ownerWeeks = null;            // nur Inhaber: 2 Vorwochen für die rollierende 14-Tage-Schätzung
+let prevWeeks = null;             // 2 Vorwochen für die rollierende 14-Tage-Schätzung
 const UBER_K = 0.937;            // Kalibrierung an Ubers Quote (14.12: 54 %, 07.12: 50 %) – muss geprüft werden
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function renderHist() {
   const fd = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }), nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   $("hist-body").innerHTML = histWeeks.map((w, i) => {
     const v = LS.get(weekKey(w.since)) || "";
-    const pct = !w.total ? t("no_octopy") : v !== "" ? nf.format(100 * Number(v) / w.total) + " %" : "–";
+    const pct = !w.total ? t("no_octopy") : v !== "" ? nf.format(100 * UBER_K * Number(v) / w.total) + " %" : "–";
     return `<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><div style="flex:1"><b>${fd.format(w.since)}–${fd.format(new Date(w.until.getTime() - 864e5))}</b><br><span class="small">${t("accepted_label")}: ${w.total}</span></div><input data-hw="${i}" type="number" inputmode="numeric" min="0" style="width:90px" placeholder="${t("hist_done")}" value="${v}"><b style="width:64px;text-align:right">${pct}</b></div>`;
   }).join("");
   let a = 0, d = 0, ok = true;
   let n = 0, miss = 0;
   histWeeks.forEach((w) => { if (!w.total) { miss++; return; } const v = LS.get(weekKey(w.since)); if (v === null || v === "") ok = false; else { a += w.total; d += Number(v); n++; } });
-  $("hist-sum").innerHTML = (ok && a ? `<b>${t("hist_sum", { n })}: ${nf.format(100 * d / a)} %</b> (${d}/${a})` : t("hist_need")) + (miss ? `<br><span class="small">${t("hist_miss", { n: miss })}</span>` : "");
+  $("hist-sum").innerHTML = (ok && a ? `<b>${t("hist_sum", { n })}: ${nf.format(100 * UBER_K * d / a)} %</b> (${d}/${a})` : t("hist_need")) + (miss ? `<br><span class="small">${t("hist_miss", { n: miss })}</span>` : "");
   $("hist-body").querySelectorAll("input[data-hw]").forEach((inp) => inp.onchange = () => {
     const w = histWeeks[+inp.dataset.hw]; LS.set(weekKey(w.since), inp.value.trim()); renderHist(); sendHist(w);
   });
@@ -242,7 +242,7 @@ async function refresh() {
     const { total, perDay } = await countAccepted(since);
     const pk = "tq_prevacc_" + weekKey(since);
     if (!LS.get(pk)) { try { const [w] = await countWeeks(1); if (w.total) LS.set(pk, String(w.total)); } catch (_) {} }
-    if (isOwner) { try { ownerWeeks = await countWeeks(2); } catch (_) { ownerWeeks = null; } }
+    try { prevWeeks = await countWeeks(2); } catch (_) { prevWeeks = null; }
     lastReport = { since, total, perDay, at: new Date() };
     renderReport(lastReport);
   } catch (e) {
@@ -295,31 +295,34 @@ function calc() {
   LS.set(weekKey(lastReport.since), String(done));
   const acc = lastReport.total;
   if (acc === 0) { box.className = "result"; box.textContent = t("no_orders"); return; }
-  const nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
-  const res = (C, T) => { const sl = 2 * C - T; return sl >= 0 ? Math.floor(sl) : -Math.ceil(-sl); };
+  const K = UBER_K, nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+  // C = Zähler in Uber-Werten (K × durchgeführt bzw. Startquote × Basis), T = angenommene laut Octopy
+  const res = (C, T) => { const sl = 2 * C - T; return sl >= 0 ? Math.floor(sl) : -Math.ceil(-sl / (2 * K - 1)); };
   const txt = (r) => (r >= 0 ? t("reserve", { n: r }) : t("below", { n: -r }));
-  // 1) diese Woche — darauf hat der Fahrer jetzt Einfluss
-  const r1 = res(done, acc);
-  let html = `<b>${t("this_week")}: ${nf.format(100 * done / acc)} %</b><br>${txt(r1)}`;
-  box.className = "result " + (r1 < 0 ? "bad" : r1 <= 3 ? "warn" : "ok");
-  // 2a) nur Inhaber: Uber-Quote ≈ K × (durchgeführt / angenommen) über die letzten 14 Tage
+  const block = (title, C, T, note, main) => {
+    const r = res(C, T);
+    if (main) box.className = "result " + (r < 0 ? "bad" : r <= 3 ? "warn" : "ok");
+    return `<b style="${main ? "font-size:1.25em" : ""}">${title}: ${nf.format(100 * C / T)} %</b><br>${txt(r)}${note ? `<br><span class="small">${note}</span>` : ""}`;
+  };
+  const sep = (h) => `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2c4060">${h}</div>`;
   const dv = (w) => { const v = LS.get(weekKey(w.since)); return v === null || v === "" ? null : Number(v); };
-  if (isOwner && ownerWeeks && ownerWeeks.length === 2 && dv(ownerWeeks[0]) !== null && dv(ownerWeeks[1]) !== null) {
-    const [w1, w2] = ownerWeeks, f = Math.min(1, Math.max(0, (Date.now() - lastReport.since.getTime()) / (7 * 864e5)));
+  const week = block(t("this_week"), K * done, acc, "", false);
+  // 1) Hauptzahl: Uber-Quote über die letzten 14 Tage (Uber rechnet so, geprüft an 3 Montagsmeldungen)
+  if (prevWeeks && prevWeeks.length === 2 && prevWeeks.every((w) => w.total > 0 && dv(w) !== null)) {
+    const [w1, w2] = prevWeeks, f = Math.min(1, Math.max(0, (Date.now() - lastReport.since.getTime()) / (7 * 864e5)));
     const A = acc + w1.total + (1 - f) * w2.total, D = done + dv(w1) + (1 - f) * dv(w2);
-    const est = UBER_K * D / A * 100, sl = 2 * UBER_K * D - A;
-    const r = sl >= 0 ? Math.floor(sl) : -Math.ceil((A - 2 * UBER_K * D) / (2 * UBER_K - 1));
-    html += `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2c4060"><b>${t("uber_est")}: ${nf.format(est)} %</b><br>${r >= 0 ? t("reserve", { n: r }) : t("below", { n: -r })}<br><span class="small">${t("uber_est_note")}</span></div>`;
-    box.innerHTML = html; return;
+    box.innerHTML = block(t("uber_est"), K * D, A, t("uber_est_note"), true) + sep(week);
+    return;
   }
-  // 2) Schätzung der Uber-Quote mit Startquote; Gewicht = angenommene der Vorwoche
+  // 2) sonst: mit der Uber-Quote vom Montag; Gewicht = angenommene der Vorwoche
   const st = parseFloat(sv);
   if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
     const W = Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 150;
-    const C = st * W / 100 + done, T = W + acc, r2 = res(C, T);
-    html += `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2c4060"><b>${t("with_start", { s: sv })}: ${nf.format(100 * C / T)} %</b><br>${txt(r2)}<br><span class="small">${t("est_note", { w: W })}</span></div>`;
+    box.innerHTML = block(t("with_start", { s: sv }), st * W / 100 + K * done, W + acc, t("est_note", { w: W }), true) + sep(week);
+    return;
   }
-  box.innerHTML = html;
+  // 3) nur diese Woche
+  box.innerHTML = block(t("this_week"), K * done, acc, t("k_note"), true);
 }
 
 let me = null;
