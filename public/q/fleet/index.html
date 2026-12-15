@@ -84,13 +84,13 @@ function card(d) {
     const acc = Math.max(Number(d.accepted) || 0, Number(d.maxAcc) || 0), done = dEff;
     if (done == null) { line = `${t("acc")}: ${acc} · ${t("nodone")}`; }
     else if (acc > 0) {
-      const K = 0.937, pct = 100*K*done/acc;   // Korrektur an Ubers Zahlen (14-Tage-Vergleich), muss geprüft werden
+      const pct = 100*done/acc;
       if (st !== "") {                         // Startquote zählt so viel wie die laufende Woche
-        const W = Number(d.prevAcc) || 150, p = (st*W/100 + K*done)/(W + acc)*100, r = Math.floor(2*(st*W/100 + K*done) - (W + acc));
+        const W = Number(d.prevAcc) || 150, p = (st*W/100 + done)/(W + acc)*100, r = Math.floor(2*(st*W/100 + done) - (W + acc));
         cls = p < 50 ? "bad" : r <= 3 ? "warn" : "ok"; big = nf.format(p) + " %";
         line = `${t("acc")}: ${acc} · ${t("done")}: ${done} · ${t("weekonly",{p:nf.format(pct)})} · ${t("start",{s:st,w:Number(d.prevAcc) || 150})}`;
       } else {
-        const sl = 2*K*done - acc, r = sl >= 0 ? Math.floor(sl) : -Math.ceil(-sl/(2*K - 1));
+        const r = 2*done - acc;
         cls = r < 0 ? "bad" : r <= 3 ? "warn" : "ok"; big = nf.format(pct) + " %";
         line = `${t("acc")}: ${acc} · ${t("done")}: ${done} · ${r >= 0 ? t("reserve",{n:r}) : t("below",{n:-r})}`;
       }
