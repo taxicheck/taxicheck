@@ -202,6 +202,8 @@ async function countWeeks(n) {
   return weeks;
 }
 let histWeeks = [];
+let ownerWeeks = null;            // nur Inhaber: 2 Vorwochen für die rollierende 14-Tage-Schätzung
+const UBER_K = 0.937;            // Kalibrierung an Ubers Quote (14.12: 54 %, 07.12: 50 %) – muss geprüft werden
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function renderHist() {
   const fd = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }), nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
@@ -240,6 +242,7 @@ async function refresh() {
     const { total, perDay } = await countAccepted(since);
     const pk = "tq_prevacc_" + weekKey(since);
     if (!LS.get(pk)) { try { const [w] = await countWeeks(1); if (w.total) LS.set(pk, String(w.total)); } catch (_) {} }
+    if (isOwner) { try { ownerWeeks = await countWeeks(2); } catch (_) { ownerWeeks = null; } }
     lastReport = { since, total, perDay, at: new Date() };
     renderReport(lastReport);
   } catch (e) {
@@ -299,6 +302,16 @@ function calc() {
   const r1 = res(done, acc);
   let html = `<b>${t("this_week")}: ${nf.format(100 * done / acc)} %</b><br>${txt(r1)}`;
   box.className = "result " + (r1 < 0 ? "bad" : r1 <= 3 ? "warn" : "ok");
+  // 2a) nur Inhaber: Uber-Quote ≈ K × (durchgeführt / angenommen) über die letzten 14 Tage
+  const dv = (w) => { const v = LS.get(weekKey(w.since)); return v === null || v === "" ? null : Number(v); };
+  if (isOwner && ownerWeeks && ownerWeeks.length === 2 && dv(ownerWeeks[0]) !== null && dv(ownerWeeks[1]) !== null) {
+    const [w1, w2] = ownerWeeks, f = Math.min(1, Math.max(0, (Date.now() - lastReport.since.getTime()) / (7 * 864e5)));
+    const A = acc + w1.total + (1 - f) * w2.total, D = done + dv(w1) + (1 - f) * dv(w2);
+    const est = UBER_K * D / A * 100, sl = 2 * UBER_K * D - A;
+    const r = sl >= 0 ? Math.floor(sl) : -Math.ceil((A - 2 * UBER_K * D) / (2 * UBER_K - 1));
+    html += `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2c4060"><b>${t("uber_est")}: ${nf.format(est)} %</b><br>${r >= 0 ? t("reserve", { n: r }) : t("below", { n: -r })}<br><span class="small">${t("uber_est_note")}</span></div>`;
+    box.innerHTML = html; return;
+  }
   // 2) Schätzung der Uber-Quote mit Startquote; Gewicht = angenommene der Vorwoche
   const st = parseFloat(sv);
   if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {

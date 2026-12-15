@@ -6,6 +6,8 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    uber_est: "Квота Uber (расчёт)",
+    uber_est_note: "Последние 14 дней, с поправкой 0,937 под цифры Uber",
     this_week: "Эта неделя",
     est_note: "Оценка квоты Uber: старт учтён с весом {w} заказов прошлой недели",
     hist_miss: "Недель без данных Octopy: {n} — не учтены",
@@ -81,6 +83,8 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    uber_est: "Uber-Quote (Schätzung)",
+    uber_est_note: "Letzte 14 Tage, mit Korrektur 0,937 an Ubers Zahlen angepasst",
     this_week: "Diese Woche",
     est_note: "Schätzung der Uber-Quote: Startquote mit {w} Aufträgen der Vorwoche gewichtet",
     hist_miss: "{n} Woche(n) ohne Octopy-Daten – nicht mitgezählt",
@@ -156,6 +160,8 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    uber_est: "Uber rate (estimate)",
+    uber_est_note: "Last 14 days, corrected by 0.937 to match Uber",
     this_week: "This week",
     est_note: "Uber rate estimate: start rate weighted by last week’s {w} orders",
     hist_miss: "{n} week(s) without Octopy data – not counted",
