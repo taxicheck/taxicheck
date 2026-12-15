@@ -8,7 +8,7 @@ export const T = {
   ru: {
     wk_line: "Эта неделя: принято {a} · выполнено {d}",
     cur_quota: "Ваша квота Uber сейчас",
-    details: "Подробнее: запас, эта неделя, заказы",
+    details: "Подробнее: как посчитано",
     raw_week: "Без поправки (по Octopy)",
     k_note: "С поправкой 0,937 под цифры Uber",
     uber_est: "Квота Uber (расчёт)",
@@ -90,7 +90,7 @@ export const T = {
   de: {
     wk_line: "Diese Woche: angenommen {a} · durchgeführt {d}",
     cur_quota: "Deine Uber-Quote jetzt",
-    details: "Details: Puffer, diese Woche, Aufträge",
+    details: "Details: wie berechnet",
     raw_week: "Ohne Korrektur (Octopy)",
     k_note: "Mit Korrektur 0,937 an Uber angepasst",
     uber_est: "Uber-Quote (Schätzung)",
@@ -172,7 +172,7 @@ export const T = {
   en: {
     wk_line: "This week: accepted {a} · completed {d}",
     cur_quota: "Your Uber rate now",
-    details: "Details: buffer, this week, orders",
+    details: "Details: how it is calculated",
     raw_week: "Without correction (Octopy)",
     k_note: "Corrected by 0.937 to match Uber",
     uber_est: "Uber rate (estimate)",

@@ -315,13 +315,19 @@ function calc() {
       T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { w: W });
     } else { T = acc; C = K * done; how = t("k_note"); }
   }
-  const r = res(C, T);
-  box.className = "result " + (r < 0 ? "bad" : r <= 3 ? "warn" : "ok");
-  box.innerHTML = `<span class="small">${t("cur_quota")}</span><div class="big">${pc(C, T)}</div><div>${t("wk_line", { a: acc, d: done })}</div><div style="margin-top:6px"><b>${txt(r)}</b></div>`;
-  more.innerHTML =
-    `${t("this_week")}: <b>${pc(K * done, acc)}</b> · ${txt(res(K * done, acc))}<br>` +
-    `${t("raw_week")}: ${pc(done, acc)} (${done}/${acc})<br>` +
-    `<span class="small">${how}</span>`;
+  const cls = (r) => "result " + (r < 0 ? "bad" : r <= 3 ? "warn" : "ok");
+  // Block 1: diese Woche (darauf hat der Fahrer jetzt Einfluss)
+  const rw = res(K * done, acc);
+  box.className = cls(rw);
+  box.innerHTML = `<b>${t("this_week")}: ${pc(K * done, acc)}</b><br>${txt(rw)}`;
+  // Block 2: aktuelle Uber-Quote (Basis + diese Woche), eigene Farbe
+  const b2 = $("result2");
+  if (T !== acc) {
+    const r = res(C, T);
+    b2.hidden = false; b2.className = cls(r);
+    b2.innerHTML = `<b>${t("cur_quota")}: ${pc(C, T)}</b><br>${txt(r)}`;
+  } else b2.hidden = true;
+  more.innerHTML = `${t("raw_week")}: ${pc(done, acc)} (${done}/${acc})<br><span class="small">${how}</span>`;
 }
 
 let me = null;
