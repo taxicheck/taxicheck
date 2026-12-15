@@ -6,6 +6,7 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    monday_fc: "Прогноз на понедельник (если так останется): {p}",
     wk_line: "Эта неделя: принято {a} · выполнено {d}",
     cur_quota: "Ваша квота Uber сейчас",
     details: "Подробнее: как посчитано",
@@ -14,7 +15,7 @@ export const T = {
     uber_est: "Квота Uber (расчёт)",
     uber_est_note: "База: 2 прошлые недели (из них цифра Uber в понедельник) + эта неделя, поправка 0,937",
     this_week: "Эта неделя",
-    est_note: "Оценка квоты Uber: старт учтён с весом {w} заказов прошлой недели",
+    est_note: "Оценка квоты Uber: старт учтён с весом {w} заказов (2 недели)",
     hist_miss: "Недель без данных Octopy: {n} — не учтены",
     no_octopy: "нет данных",
     week_only: "только эта неделя {p} %",
@@ -88,6 +89,7 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    monday_fc: "Prognose für Montag (wenn es so bleibt): {p}",
     wk_line: "Diese Woche: angenommen {a} · durchgeführt {d}",
     cur_quota: "Deine Uber-Quote jetzt",
     details: "Details: wie berechnet",
@@ -96,7 +98,7 @@ export const T = {
     uber_est: "Uber-Quote (Schätzung)",
     uber_est_note: "Basis: 2 Vorwochen (daraus Ubers Montagszahl) + diese Woche, Korrektur 0,937",
     this_week: "Diese Woche",
-    est_note: "Schätzung der Uber-Quote: Startquote mit {w} Aufträgen der Vorwoche gewichtet",
+    est_note: "Schätzung: Startquote mit {w} Aufträgen (2 Wochen) gewichtet",
     hist_miss: "{n} Woche(n) ohne Octopy-Daten – nicht mitgezählt",
     no_octopy: "keine Daten",
     week_only: "nur diese Woche {p} %",
@@ -170,6 +172,7 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    monday_fc: "Forecast for Monday (if it stays like this): {p}",
     wk_line: "This week: accepted {a} · completed {d}",
     cur_quota: "Your Uber rate now",
     details: "Details: how it is calculated",
@@ -178,7 +181,7 @@ export const T = {
     uber_est: "Uber rate (estimate)",
     uber_est_note: "Base: 2 previous weeks (Uber’s Monday figure) + this week, correction 0.937",
     this_week: "This week",
-    est_note: "Uber rate estimate: start rate weighted by last week’s {w} orders",
+    est_note: "Estimate: start rate weighted by {w} orders (2 weeks)",
     hist_miss: "{n} week(s) without Octopy data – not counted",
     no_octopy: "no data",
     week_only: "this week only {p} %",

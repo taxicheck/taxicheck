@@ -311,21 +311,28 @@ function calc() {
   } else {
     const st = parseFloat(sv);
     if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
-      const W = Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 150;
+      // Ubers Montagszahl umfasst 2 Wochen → Gewicht = angenommene der 2 Vorwochen (fehlt eine: 2 × Vorwoche)
+      const p1 = prevWeeks && prevWeeks[0] ? prevWeeks[0].total : Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 0;
+      const p2 = prevWeeks && prevWeeks[1] ? prevWeeks[1].total : 0;
+      const W = p1 && p2 ? p1 + p2 : p1 ? 2 * p1 : 300;
       T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { w: W });
     } else { T = acc; C = K * done; how = t("k_note"); }
   }
-  const cls = (r) => "result " + (r < 0 ? "bad" : r <= 3 ? "warn" : "ok");
+  // rot unter 50 %, gelb bis 53 % (Rechnung noch nicht bestätigt, Fehler bis ~2,7 Punkte), sonst grün
+  const cls = (r, q) => "result " + (r < 0 ? "bad" : q < 53 ? "warn" : "ok");
   // Block 1: diese Woche (darauf hat der Fahrer jetzt Einfluss)
   const rw = res(K * done, acc);
-  box.className = cls(rw);
+  box.className = cls(rw, 100 * K * done / acc);
   box.innerHTML = `<b>${t("this_week")}: ${pc(K * done, acc)}</b><br>${txt(rw)}`;
   // Block 2: aktuelle Uber-Quote (Basis + diese Woche), eigene Farbe
   const b2 = $("result2");
   if (T !== acc) {
     const r = res(C, T);
-    b2.hidden = false; b2.className = cls(r);
-    b2.innerHTML = `<b>${t("cur_quota")}: ${pc(C, T)}</b><br>${txt(r)}`;
+    b2.hidden = false; b2.className = cls(r, 100 * C / T);
+    // Prognose: am Montag fällt die ältere Woche heraus; Basis = Vorwoche + diese Woche (Stand jetzt)
+    const w1 = prevWeeks && prevWeeks[0];
+    const fc = w1 && w1.total > 0 && dv(w1) !== null ? `<br><span class="small">${t("monday_fc", { p: pc(K * (done + dv(w1)), acc + w1.total) })}</span>` : "";
+    b2.innerHTML = `<b>${t("cur_quota")}: ${pc(C, T)}</b><br>${txt(r)}${fc}`;
   } else b2.hidden = true;
   more.innerHTML = `${t("raw_week")}: ${pc(done, acc)} (${done}/${acc})<br><span class="small">${how}</span>`;
 }
