@@ -6,7 +6,8 @@ const API_ID = 38382964;
 const API_HASH = "__API_HASH__";
 const BOT = "octopy_de_bot";
 const ACCESS_URL = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
-const ORDER_RE = /^\s*[≈~]?\s*\d+(?:[.,]\d{1,2})?\s*€\s*\|/;
+// Octopy: "22,01 € | Name | Map" – ohne Preis kommt "Unbekannt | Name | Map" (auch ein angenommener Auftrag)
+const ORDER_RE = /^\s*(?:[≈~]?\s*\d+(?:[.,]\d{1,2})?\s*€|unbekannt|unknown|неизвестно)\s*\|/i;
 const LS = {
   get: (k, d = null) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
