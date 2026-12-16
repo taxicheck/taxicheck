@@ -6,6 +6,8 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    real_note: "3 недели: выполнено {d} · принято по Octopy {a}, по Uber примерно {u} (Octopy не видит около 2 % заказов)",
+    week_real: "Эта неделя: выполнено {d} · принято по Octopy {a}, по Uber примерно {u}",
     prev_fail: "Не удалось прочитать прошлые недели — нажмите «Обновить».",
     monday_fc: "Прогноз на понедельник (если так останется): {p}",
     wk_line: "Эта неделя: принято {a} · выполнено {d}",
@@ -90,6 +92,8 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    real_note: "3 Wochen: durchgeführt {d} · angenommen laut Octopy {a}, laut Uber ca. {u} (Octopy sieht ca. 2 % der Aufträge nicht)",
+    week_real: "Diese Woche: durchgeführt {d} · angenommen laut Octopy {a}, laut Uber ca. {u}",
     prev_fail: "Vorwochen konnten nicht gelesen werden – bitte „Aktualisieren“ tippen.",
     monday_fc: "Prognose für Montag (wenn es so bleibt): {p}",
     wk_line: "Diese Woche: angenommen {a} · durchgeführt {d}",
@@ -174,6 +178,8 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    real_note: "3 weeks: completed {d} · accepted per Octopy {a}, per Uber about {u} (Octopy misses about 2 % of orders)",
+    week_real: "This week: completed {d} · accepted per Octopy {a}, per Uber about {u}",
     prev_fail: "Could not read previous weeks – tap “Refresh”.",
     monday_fc: "Forecast for Monday (if it stays like this): {p}",
     wk_line: "This week: accepted {a} · completed {d}",

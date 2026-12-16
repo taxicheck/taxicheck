@@ -321,7 +321,9 @@ function calc() {
     // Uber rechnet über die letzten 14 Tage (geprüft an 3 Montagsmeldungen)
     // Basis = die 2 vollen Vorwochen (daraus kommt Ubers Montagszahl), dazu die laufende Woche; nichts fällt heraus
     const [w1, w2] = prevWeeks;
-    T = acc + w1.total + w2.total; C = K * (done + dv(w1) + dv(w2)); how = t("uber_est_note");
+    // Wirklich: durchgeführt bleibt ganz; Uber zählt etwas mehr Angenommene als Octopy (≈ Octopy ÷ K)
+    const D = done + dv(w1) + dv(w2), A = acc + w1.total + w2.total;
+    T = A; C = K * D; how = t("real_note", { d: D, a: A, u: Math.round(A / K) });
   } else {
     const st = parseFloat(sv);
     if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
@@ -352,7 +354,7 @@ function calc() {
     const fc = hasFc ? `<br><span class="small">${t("monday_fc", { p: pc(Cf, Tf) })}</span>` : "";
     b2.innerHTML = `<b>${t("cur_quota")}: ${pc(C, T)}</b><br>${txt(r)}${fc}`;
   } else b2.hidden = true;
-  more.innerHTML = `${t("raw_week")}: ${pc(done, acc)} (${done}/${acc})<br><span class="small">${how}</span>` + (prevWeeks === null ? `<br><span class="small">${t("prev_fail")}</span>` : "");
+  more.innerHTML = `${t("week_real", { d: done, a: acc, u: Math.round(acc / K) })}<br><span class="small">${how}</span>` + (prevWeeks === null ? `<br><span class="small">${t("prev_fail")}</span>` : "");
 }
 
 let me = null;
