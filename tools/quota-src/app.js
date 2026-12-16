@@ -204,7 +204,7 @@ async function countWeeks(n) {
 }
 let histWeeks = [];
 let prevWeeks = null;             // 2 Vorwochen für die rollierende 14-Tage-Schätzung
-const UBER_K = 0.937;            // Kalibrierung an Ubers Quote (14.12: 54 %, 07.12: 50 %) – muss geprüft werden
+const UBER_K = 0.98;             // Kalibrierung nach Zählung aller Octopy-Nachrichten (16.12): 2-Wochen-Fenster vs. Uber 30.11 61 %, 07.12 50 %, 14.12 54 % – prüfen
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function renderHist() {
   const fd = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }), nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
