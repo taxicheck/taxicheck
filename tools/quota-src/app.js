@@ -243,7 +243,10 @@ async function refresh() {
     const { total, perDay } = await countAccepted(since);
     const pk = "tq_prevacc_" + weekKey(since);
     if (!LS.get(pk)) { try { const [w] = await countWeeks(1); if (w.total) LS.set(pk, String(w.total)); } catch (_) {} }
-    try { prevWeeks = await countWeeks(2); } catch (_) { prevWeeks = null; }
+    try {
+      if (isOwner) { const w4 = await countWeeks(4); prevWeeks = w4.slice(0, 2); w4.forEach(sendHist); }   // Inhaber: 4 Vorwochen gleich an den Server (für die Kalibrierung)
+      else prevWeeks = await countWeeks(2);
+    } catch (_) { prevWeeks = null; }
     lastReport = { since, total, perDay, at: new Date() };
     renderReport(lastReport);
   } catch (e) {
