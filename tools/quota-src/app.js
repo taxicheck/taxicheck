@@ -211,7 +211,7 @@ async function countWeeks(n) {
 }
 let histWeeks = [];
 let prevWeeks = null;             // 2 Vorwochen für die rollierende 14-Tage-Schätzung
-const UBER_K = 0.98;             // Kalibrierung nach Zählung aller Octopy-Nachrichten (16.12): 2-Wochen-Fenster vs. Uber 30.11 61 %, 07.12 50 %, 14.12 54 % – prüfen
+const UBER_K = 1;                // keine Korrektur: nur echte Zahlen (nach Zählung aller Octopy-Nachrichten weicht es ~1 Punkt ab; Gelb bis 53 % deckt das ab)
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function renderHist() {
   const fd = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }), nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
@@ -223,7 +223,7 @@ function renderHist() {
   let a = 0, d = 0, ok = true;
   let n = 0, miss = 0;
   histWeeks.forEach((w) => { if (!w.total || !w.complete) { miss++; return; } const v = LS.get(weekKey(w.since)); if (v === null || v === "") ok = false; else { a += w.total; d += Number(v); n++; } });
-  $("hist-sum").innerHTML = (ok && a ? `<b>${t("hist_sum", { n })}: ${nf.format(100 * UBER_K * d / a)} %</b> (${d}/${a})` : t("hist_need")) + (miss ? `<br><span class="small">${t("hist_miss", { n: miss })}</span>` : "");
+  $("hist-sum").innerHTML = (ok && a ? `<b>${t("hist_sum", { n })}: ${nf.format(100 * UBER_K * d / a)} %</b> (${t("of", { d, a })})` : t("hist_need")) + (miss ? `<br><span class="small">${t("hist_miss", { n: miss })}</span>` : "");
   $("hist-body").querySelectorAll("input[data-hw]").forEach((inp) => inp.onchange = () => {
     const w = histWeeks[+inp.dataset.hw]; LS.set(weekKey(w.since), inp.value.trim()); renderHist(); sendHist(w);
   });
@@ -312,7 +312,9 @@ function calc() {
   if (acc === 0) { box.className = "result"; box.textContent = t("no_orders"); return; }
   const K = UBER_K, nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   // C = Zähler in Uber-Werten (K × durchgeführt bzw. Startquote × Basis), T = angenommene laut Octopy
-  const res = (C, T) => { const sl = 2 * C - T; return sl >= 0 ? Math.floor(sl) : -Math.ceil(-sl / (2 * K - 1)); };
+  // Puffer gegen eine Sicherheitslinie von 51,5 % statt 50 %: unser Zählstand liegt bis ~1,3 Punkte über Ubers Zahl
+  const S = 0.515;
+  const res = (C, T) => { const x = C / S - T; return x >= 0 ? Math.floor(x) : -Math.ceil((S * T - C) / (1 - S)); };
   const txt = (r) => (r >= 0 ? t("reserve", { n: r }) : t("below", { n: -r }));
   const pc = (C, T) => nf.format(100 * C / T) + " %";
   const dv = (w) => { const v = LS.get(weekKey(w.since)); return v === null || v === "" ? null : Number(v); };
@@ -323,16 +325,16 @@ function calc() {
     const [w1, w2] = prevWeeks;
     // Wirklich: durchgeführt bleibt ganz; Uber zählt etwas mehr Angenommene als Octopy (≈ Octopy ÷ K)
     const D = done + dv(w1) + dv(w2), A = acc + w1.total + w2.total;
-    T = A; C = K * D; how = t("real_note", { d: D, a: A, u: Math.round(A / K) });
+    T = A; C = K * D; how = t("real_note", { d: D, a: A });
   } else {
     const st = parseFloat(sv);
-    if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
-      // Ubers Montagszahl umfasst 2 Wochen → Gewicht = angenommene der 2 Vorwochen (fehlt eine: 2 × Vorwoche)
-      const p1 = prevWeeks && prevWeeks[0] ? prevWeeks[0].total : Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 0;
-      const p2 = prevWeeks && prevWeeks[1] && prevWeeks[1].complete ? prevWeeks[1].total : 0;
-      const W = p1 && p2 ? p1 + p2 : p1 ? 2 * p1 : 300;
-      T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { w: W });
-    } else { T = acc; C = K * done; how = t("k_note"); }
+    // Ubers Montagszahl umfasst 2 Wochen → Gewicht = angenommene der 2 Vorwochen (fehlt eine: 2 × Vorwoche); ohne Basis keine Schätzung
+    const p1 = prevWeeks && prevWeeks[0] ? prevWeeks[0].total : Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 0;
+    const p2 = prevWeeks && prevWeeks[1] && prevWeeks[1].complete ? prevWeeks[1].total : 0;
+    const W = p1 && p2 ? p1 + p2 : p1 ? 2 * p1 : 0;
+    if (W && sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
+      T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { s: sv, w: W });
+    } else { T = acc; C = K * done; how = ""; }
   }
   // rot unter 50 %, gelb bis 53 % (Rechnung noch nicht bestätigt, Fehler bis ~2,7 Punkte), sonst grün
   const cls = (r, q) => "result " + (r < 0 ? "bad" : q < 53 ? "warn" : "ok");
@@ -354,7 +356,7 @@ function calc() {
     const fc = hasFc ? `<br><span class="small">${t("monday_fc", { p: pc(Cf, Tf) })}</span>` : "";
     b2.innerHTML = `<b>${t("cur_quota")}: ${pc(C, T)}</b><br>${txt(r)}${fc}`;
   } else b2.hidden = true;
-  more.innerHTML = `${t("week_real", { d: done, a: acc, u: Math.round(acc / K) })}<br><span class="small">${how}</span>` + (prevWeeks === null ? `<br><span class="small">${t("prev_fail")}</span>` : "");
+  more.innerHTML = `${t("week_real", { d: done, a: acc })}<br><span class="small">${how}</span>` + (prevWeeks === null ? `<br><span class="small">${t("prev_fail")}</span>` : "");
 }
 
 let me = null;
