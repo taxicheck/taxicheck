@@ -171,6 +171,9 @@ async function finishLogin() {
   await openMain();
 }
 
+// Tageskey: ab der Woche 21.12.2026 nach Ortszeit; ältere Wochen behalten UTC-Keys (sonst zählt der Server Tagesmaxima doppelt)
+const LOCAL_KEYS_FROM = new Date(2026, 11, 21, 4, 0, 0);
+const dayKey = (d, weekSince) => (weekSince >= LOCAL_KEYS_FROM ? ymd(d) : d.toISOString().slice(0, 10));
 async function countAccepted(since) {
   const entity = await client.getEntity(BOT);
   const perDay = new Map();
@@ -181,7 +184,7 @@ async function countAccepted(since) {
     if (m.out || !m.message) continue;
     if (ORDER_RE.test(m.message)) {
       total++;
-      const key = d.toISOString().slice(0, 10);
+      const key = dayKey(d, since);
       perDay.set(key, (perDay.get(key) || 0) + 1);
     }
   }
@@ -193,13 +196,17 @@ async function countWeeks(n) {
   const entity = await client.getEntity(BOT), cur = weekStart();
   const weeks = []; for (let i = 1; i <= n; i++) weeks.push({ since: new Date(cur.getTime() - i * 7 * 864e5), until: new Date(cur.getTime() - (i - 1) * 7 * 864e5), total: 0, per: new Map() });
   const oldest = weeks[weeks.length - 1].since;
+  let minD = Infinity, sawOlder = false;
   for await (const m of client.iterMessages(entity, { limit: 5000 })) {
     const d = new Date(m.date * 1000);
-    if (d < oldest) break;
+    if (d < oldest) { sawOlder = true; break; }
+    minD = Math.min(minD, d.getTime());
     if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
     const w = weeks.find((x) => d >= x.since && d < x.until); if (!w) continue;
-    w.total++; const k = d.toISOString().slice(0, 10); w.per.set(k, (w.per.get(k) || 0) + 1);
+    w.total++; const k = dayKey(d, w.since); w.per.set(k, (w.per.get(k) || 0) + 1);
   }
+  // Woche ist nur vollständig, wenn der Octopy-Chat schon vor ihrem Beginn existierte (sonst: angenommen zu niedrig → Quote zu gut)
+  weeks.forEach((w) => { w.complete = sawOlder || minD < w.since.getTime(); });
   return weeks;
 }
 let histWeeks = [];
@@ -210,19 +217,19 @@ function renderHist() {
   const fd = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }), nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   $("hist-body").innerHTML = histWeeks.map((w, i) => {
     const v = LS.get(weekKey(w.since)) || "";
-    const pct = !w.total ? t("no_octopy") : v !== "" ? nf.format(100 * UBER_K * Number(v) / w.total) + " %" : "–";
+    const pct = !w.total || !w.complete ? t("no_octopy") : v !== "" ? nf.format(100 * UBER_K * Number(v) / w.total) + " %" : "–";
     return `<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><div style="flex:1"><b>${fd.format(w.since)}–${fd.format(new Date(w.until.getTime() - 864e5))}</b><br><span class="small">${t("accepted_label")}: ${w.total}</span></div><input data-hw="${i}" type="number" inputmode="numeric" min="0" style="width:90px" placeholder="${t("hist_done")}" value="${v}"><b style="width:64px;text-align:right">${pct}</b></div>`;
   }).join("");
   let a = 0, d = 0, ok = true;
   let n = 0, miss = 0;
-  histWeeks.forEach((w) => { if (!w.total) { miss++; return; } const v = LS.get(weekKey(w.since)); if (v === null || v === "") ok = false; else { a += w.total; d += Number(v); n++; } });
+  histWeeks.forEach((w) => { if (!w.total || !w.complete) { miss++; return; } const v = LS.get(weekKey(w.since)); if (v === null || v === "") ok = false; else { a += w.total; d += Number(v); n++; } });
   $("hist-sum").innerHTML = (ok && a ? `<b>${t("hist_sum", { n })}: ${nf.format(100 * UBER_K * d / a)} %</b> (${d}/${a})` : t("hist_need")) + (miss ? `<br><span class="small">${t("hist_miss", { n: miss })}</span>` : "");
   $("hist-body").querySelectorAll("input[data-hw]").forEach((inp) => inp.onchange = () => {
     const w = histWeeks[+inp.dataset.hw]; LS.set(weekKey(w.since), inp.value.trim()); renderHist(); sendHist(w);
   });
 }
 function sendHist(w) {                       // nur der Inhaber schickt Vorwochen an den Server (Fahrer-Seiten bleiben unberührt)
-  if (!isOwner || !me) return;
+  if (!isOwner || !me || !w.complete) return;   // unvollständige Woche (Octopy erst später verbunden) nicht an den Server
   const v = LS.get(weekKey(w.since)) || "";
   const body = { type: "report", tg_id: String(me.id), fleet: "OWNER", week: ymd(w.since), accepted: w.total, done: v === "" ? "" : Number(v), per: [...w.per.entries()].sort() };
   fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).catch(() => {});
@@ -270,9 +277,12 @@ function renderReport(r) {
   }
   if (!r.perDay.length) { const li = document.createElement("li"); li.textContent = t("no_orders"); $("days").appendChild(li); }
   $("status").textContent = t("updated", { d: fmtTime.format(r.at) });
-  const saved = LS.get(weekKey(r.since));
+  const wk = weekKey(r.since);
+  if ($("in-done").dataset.wk === undefined) $("in-done").dataset.wk = wk;   // erster Aufbau: nichts löschen, was gerade eingetippt wurde
+  else if ($("in-done").dataset.wk !== wk) { $("in-done").value = ""; $("in-start").value = ""; $("in-done").dataset.wk = wk; }   // neue Woche: alte Zahlen nicht übernehmen
+  const saved = LS.get(wk);
   if (saved !== null && $("in-done").value === "") $("in-done").value = saved;
-  { const ss = LS.get(weekKey(r.since) + "_s"); if (ss !== null && $("in-start").value === "") $("in-start").value = ss; }
+  { const ss = LS.get(wk + "_s"); if (ss !== null && $("in-start").value === "") $("in-start").value = ss; }
   calc();
 }
 
@@ -295,7 +305,7 @@ function calc() {
   if (!lastReport) return;
   const sv = $("in-start").value.trim().replace(",", ".");
   LS.set(weekKey(lastReport.since) + "_s", sv);
-  more.innerHTML = "";
+  more.innerHTML = ""; $("result2").hidden = true;
   if (isNaN(done)) { box.className = "result"; box.textContent = t("enter_done"); return; }
   LS.set(weekKey(lastReport.since), String(done));
   const acc = lastReport.total;
@@ -307,7 +317,7 @@ function calc() {
   const pc = (C, T) => nf.format(100 * C / T) + " %";
   const dv = (w) => { const v = LS.get(weekKey(w.since)); return v === null || v === "" ? null : Number(v); };
   let C, T, how;
-  if (prevWeeks && prevWeeks.length === 2 && prevWeeks.every((w) => w.total > 0 && dv(w) !== null)) {
+  if (prevWeeks && prevWeeks.length === 2 && prevWeeks.every((w) => w.total > 0 && w.complete && dv(w) !== null)) {
     // Uber rechnet über die letzten 14 Tage (geprüft an 3 Montagsmeldungen)
     // Basis = die 2 vollen Vorwochen (daraus kommt Ubers Montagszahl), dazu die laufende Woche; nichts fällt heraus
     const [w1, w2] = prevWeeks;
@@ -317,7 +327,7 @@ function calc() {
     if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
       // Ubers Montagszahl umfasst 2 Wochen → Gewicht = angenommene der 2 Vorwochen (fehlt eine: 2 × Vorwoche)
       const p1 = prevWeeks && prevWeeks[0] ? prevWeeks[0].total : Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 0;
-      const p2 = prevWeeks && prevWeeks[1] ? prevWeeks[1].total : 0;
+      const p2 = prevWeeks && prevWeeks[1] && prevWeeks[1].complete ? prevWeeks[1].total : 0;
       const W = p1 && p2 ? p1 + p2 : p1 ? 2 * p1 : 300;
       T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { w: W });
     } else { T = acc; C = K * done; how = t("k_note"); }
@@ -331,14 +341,18 @@ function calc() {
   // Block 2: aktuelle Uber-Quote (Basis + diese Woche), eigene Farbe
   const b2 = $("result2");
   if (T !== acc) {
-    const r = res(C, T);
-    b2.hidden = false; b2.className = cls(r, 100 * C / T);
     // Prognose: am Montag fällt die ältere Woche heraus; Basis = Vorwoche + diese Woche (Stand jetzt)
     const w1 = prevWeeks && prevWeeks[0];
-    const fc = w1 && w1.total > 0 && dv(w1) !== null ? `<br><span class="small">${t("monday_fc", { p: pc(K * (done + dv(w1)), acc + w1.total) })}</span>` : "";
+    const hasFc = w1 && w1.total > 0 && w1.complete && dv(w1) !== null;
+    const Cf = hasFc ? K * (done + dv(w1)) : 0, Tf = hasFc ? acc + w1.total : 0;
+    // Farbe und Puffer nach der schlechteren der beiden Zahlen (jetzt / Montag) – nie falsch beruhigen
+    let r = res(C, T), q = 100 * C / T;
+    if (hasFc) { r = Math.min(r, res(Cf, Tf)); q = Math.min(q, 100 * Cf / Tf); }
+    b2.hidden = false; b2.className = cls(r, q);
+    const fc = hasFc ? `<br><span class="small">${t("monday_fc", { p: pc(Cf, Tf) })}</span>` : "";
     b2.innerHTML = `<b>${t("cur_quota")}: ${pc(C, T)}</b><br>${txt(r)}${fc}`;
   } else b2.hidden = true;
-  more.innerHTML = `${t("raw_week")}: ${pc(done, acc)} (${done}/${acc})<br><span class="small">${how}</span>`;
+  more.innerHTML = `${t("raw_week")}: ${pc(done, acc)} (${done}/${acc})<br><span class="small">${how}</span>` + (prevWeeks === null ? `<br><span class="small">${t("prev_fail")}</span>` : "");
 }
 
 let me = null;

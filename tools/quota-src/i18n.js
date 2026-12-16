@@ -6,6 +6,7 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    prev_fail: "Не удалось прочитать прошлые недели — нажмите «Обновить».",
     monday_fc: "Прогноз на понедельник (если так останется): {p}",
     wk_line: "Эта неделя: принято {a} · выполнено {d}",
     cur_quota: "Ваша квота Uber сейчас",
@@ -89,6 +90,7 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    prev_fail: "Vorwochen konnten nicht gelesen werden – bitte „Aktualisieren“ tippen.",
     monday_fc: "Prognose für Montag (wenn es so bleibt): {p}",
     wk_line: "Diese Woche: angenommen {a} · durchgeführt {d}",
     cur_quota: "Deine Uber-Quote jetzt",
@@ -172,6 +174,7 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    prev_fail: "Could not read previous weeks – tap “Refresh”.",
     monday_fc: "Forecast for Monday (if it stays like this): {p}",
     wk_line: "This week: accepted {a} · completed {d}",
     cur_quota: "Your Uber rate now",
