@@ -369,6 +369,9 @@ function calc() {
   if (w1 && w1.total > 0 && dv(w1) !== null) info.push(t("info_monday", { p: pc(done + dv(w1), acc + w1.total) }));
   if (w1 && w2 && w1.total > 0 && w2.total > 0 && dv(w1) !== null && dv(w2) !== null) info.push(t("info_3w", { p: pc(done + dv(w1) + dv(w2), acc + w1.total + w2.total) }));
   if (prevWeeks === null) info.push(t("prev_fail"));
+  // Nur für den Inhaber: zweite Logik zum Vergleich (2 volle Wochen = Vorwoche + diese Woche)
+  if (isOwner && w1 && w1.total > 0 && dv(w1) !== null && !b2.hidden && acc > 0)
+    b2.innerHTML += `<br><span class="small">${t("claude_2w", { p: pc(done + dv(w1), acc + w1.total), d: done + dv(w1), a: acc + w1.total })}</span>`;
   more.innerHTML = info.length ? `<span class="small">${t("info_head")}</span><br>` + info.join("<br>") : `<span class="small">${t("info_none")}</span>`;
 }
 
