@@ -112,14 +112,14 @@
     <div class="card">
       <label for="in-done" data-t="done_label"></label>
       <input id="in-done" type="number" inputmode="numeric" min="0" data-ph="done_ph">
-      <div id="result" class="result"></div>
-      <div id="result2" class="result" hidden style="margin-top:10px"></div>
+      <label for="in-start" data-t="start_label" style="margin-top:12px"></label>
+      <input id="in-start" type="text" inputmode="decimal" data-ph="start_ph">
+      <div id="result2" class="result" hidden style="margin-top:12px"></div>
+      <div id="result" class="result" style="margin-top:10px"></div>
       <details id="det" style="margin-top:10px"><summary class="small" data-t="details" style="cursor:pointer"></summary>
         <div id="result-more" style="margin-top:8px"></div>
       </details>
       <details id="more" style="margin-top:10px"><summary class="small" data-t="more" style="cursor:pointer"></summary>
-        <label for="in-start" data-t="start_label" style="margin-top:10px"></label>
-        <input id="in-start" type="text" inputmode="decimal" data-ph="start_ph">
         <button id="btn-hist" class="secondary" data-t="hist_btn" style="margin-top:10px"></button>
       </details>
     </div>
@@ -141,9 +141,9 @@
       <button id="btn-logout" class="secondary" data-t="logout"></button>
     </div>
     <p class="small" style="margin-top:14px" data-t="intro3"></p>
-    <p class="small" style="opacity:.6">v17.12a</p>
+    <p class="small" style="opacity:.6">v17.12b</p>
   </section>
 </div>
-<script src="app.js?v=1712a"></script>
+<script src="app.js?v=1712b"></script>
 </body>
 </html>

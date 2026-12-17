@@ -218,13 +218,13 @@ function renderHist() {
   const fd = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }), nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   $("hist-body").innerHTML = histWeeks.map((w, i) => {
     const v = LS.get(weekKey(w.since)) || "";
-    const pct = !w.total || !w.complete ? t("no_octopy") : v !== "" ? nf.format(100 * UBER_K * Number(v) / w.total) + " %" : "–";
+    const pct = !w.total || !w.complete ? t("no_octopy") : v !== "" ? nf.format(100 * Number(v) / w.total) + " %" : "–";
     return `<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><div style="flex:1"><b>${fd.format(w.since)}–${fd.format(new Date(w.until.getTime() - 864e5))}</b><br><span class="small">${t("accepted_label")}: ${w.total}</span></div><input data-hw="${i}" type="number" inputmode="numeric" min="0" style="width:90px" placeholder="${t("hist_done")}" value="${v}"><b style="width:64px;text-align:right">${pct}</b></div>`;
   }).join("");
   let a = 0, d = 0, ok = true;
   let n = 0, miss = 0;
   histWeeks.forEach((w) => { if (!w.total || !w.complete) { miss++; return; } const v = LS.get(weekKey(w.since)); if (v === null || v === "") ok = false; else { a += w.total; d += Number(v); n++; } });
-  $("hist-sum").innerHTML = (ok && a ? `<b>${t("hist_sum", { n })}: ${nf.format(100 * UBER_K * d / a)} %</b> (${t("of", { d, a })})` : t("hist_need")) + (miss ? `<br><span class="small">${t("hist_miss", { n: miss })}</span>` : "");
+  $("hist-sum").innerHTML = (ok && a ? `<b>${t("hist_sum", { n })}: ${nf.format(100 * d / a)} %</b> (${t("of", { d, a })})` : t("hist_need")) + (miss ? `<br><span class="small">${t("hist_miss", { n: miss })}</span>` : "");
   $("hist-body").querySelectorAll("input[data-hw]").forEach((inp) => inp.onchange = () => {
     const w = histWeeks[+inp.dataset.hw]; LS.set(weekKey(w.since), inp.value.trim()); renderHist(); sendHist(w);
   });
@@ -301,78 +301,49 @@ function sendReport() {
 
 function calc() {
   sendReport();
-  const box = $("result"), more = $("result-more");
+  const box = $("result"), b2 = $("result2"), more = $("result-more");
   const done = parseInt($("in-done").value, 10);
   if (!lastReport) return;
-  const sv = $("in-start").value.trim().replace(",", ".");
+  const sv = $("in-start").value.trim().replace(",", ".").replace("%", "");
   LS.set(weekKey(lastReport.since) + "_s", sv);
-  more.innerHTML = ""; $("result2").hidden = true;
+  more.innerHTML = ""; b2.hidden = true;
+  const nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+  const pc = (d, a) => nf.format(100 * d / a) + " %";
+
+  // Block 1: offizielle Uber-Zahl vom Montag – so wie Uber sie geschickt hat, ohne Umrechnung
+  const st = parseFloat(sv);
+  b2.hidden = false;
+  if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
+    b2.className = "result " + (st < 50 ? "bad" : st < 53 ? "warn" : "ok");
+    b2.innerHTML = `<b>${t("uber_monday")}: ${nf.format(st)} %</b><br><span class="small">${t("uber_monday_note")}</span>`;
+  } else {
+    b2.className = "result warn";
+    b2.innerHTML = `<b>${t("enter_uber_monday")}</b>`;
+  }
+
+  // Block 2: nur diese Woche – echte Zahlen, keine Annahmen
   if (isNaN(done)) { box.className = "result"; box.textContent = t("enter_done"); return; }
   LS.set(weekKey(lastReport.since), String(done));
   const acc = lastReport.total;
   if (acc === 0) { box.className = "result"; box.textContent = t("no_orders"); return; }
-  const K = UBER_K, nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
-  // C = Zähler in Uber-Werten (K × durchgeführt bzw. Startquote × Basis), T = angenommene laut Octopy
-  // Puffer gegen eine Sicherheitslinie von 51,5 % statt 50 %: unser Zählstand liegt bis ~1,3 Punkte über Ubers Zahl
-  const S = 0.515;
-  const res = (C, T) => { const x = C / S - T; return x >= 0 ? Math.floor(x) : -Math.ceil((S * T - C) / (1 - S)); };
-  const txt = (r) => (r >= 0 ? t("reserve", { n: r }) : t("below", { n: -r }));
-  const pc = (C, T) => nf.format(100 * C / T) + " %";
+  // Ziel „über 50 %“; intern 51,5 %, weil unser Zählstand ~1 Punkt über Ubers Zahl liegt (bleibt unsichtbar, nur etwas vorsichtiger)
+  const S = 0.515, x = done / S - acc;
+  const r = x >= 0 ? Math.floor(x) : -Math.ceil((S * acc - done) / (1 - S));
+  const uberLow = sv !== "" && !isNaN(st) && st < 50;
+  let wc = r < 0 ? "bad" : 100 * done / acc < 53 ? "warn" : "ok";
+  if (uberLow && wc === "ok") wc = "warn";   // Uber noch unter 50 % → eine gute Woche ist nicht „alles in Ordnung“
+  box.className = "result " + wc;
+  box.innerHTML = `<b>${t("week_line", { d: done, a: acc, p: pc(done, acc) })}</b><br>` + (r >= 0 ? t("week_skip", { n: r }) : t("week_need", { n: -r }))
+    + (uberLow ? `<br><span class="small">${t("uber_low_hint")}</span>` : "") + (done > acc ? `<br><span class="small">${t("done_gt_acc")}</span>` : "");
+
+  // Nur zur Information (unter „Подробнее“): Schätzungen über Vorwochen – nicht bestätigt
   const dv = (w) => { const v = LS.get(weekKey(w.since)); return v === null || v === "" ? null : Number(v); };
-  let C, T, how, mode = "two";
-  if (prevWeeks && prevWeeks.length === 2 && prevWeeks.every((w) => w.total > 0 && w.complete && dv(w) !== null)) {
-    // Uber rechnet über die letzten 14 Tage (geprüft an 3 Montagsmeldungen)
-    // Basis = die 2 vollen Vorwochen (daraus kommt Ubers Montagszahl), dazu die laufende Woche; nichts fällt heraus
-    const [w1, w2] = prevWeeks;
-    // Wirklich: durchgeführt bleibt ganz; Uber zählt etwas mehr Angenommene als Octopy (≈ Octopy ÷ K)
-    const D = done + dv(w1) + dv(w2), A = acc + w1.total + w2.total;
-    T = A; C = K * D; how = t("real_note", { d: D, a: A });
-  } else {
-    const st = parseFloat(sv);
-    // Ubers Montagszahl umfasst 2 Wochen → Gewicht = angenommene der 2 Vorwochen (fehlt eine: 2 × Vorwoche); ohne Basis keine Schätzung
-    const p1 = prevWeeks && prevWeeks[0] ? prevWeeks[0].total : Number(LS.get("tq_prevacc_" + weekKey(lastReport.since))) || 0;
-    const p2 = prevWeeks && prevWeeks[1] && prevWeeks[1].complete ? prevWeeks[1].total : 0;
-    const W = p1 && p2 ? p1 + p2 : p1 ? 2 * p1 : 0;
-    if (W && sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
-      T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { s: sv, w: W }); mode = "start";
-    } else { T = acc; C = K * done; how = ""; }
-  }
-  // rot unter 50 %, gelb bis 53 % (Rechnung noch nicht bestätigt, Fehler bis ~2,7 Punkte), sonst grün
-  const cls = (r, q) => "result " + (r < 0 ? "bad" : q < 53 ? "warn" : "ok");
-  // Block 1: diese Woche (darauf hat der Fahrer jetzt Einfluss)
-  const rw = res(K * done, acc);
-  box.className = cls(rw, 100 * K * done / acc);
-  const w1x = prevWeeks && prevWeeks[0], startFc = mode === "start" && w1x && w1x.total > 0 && dv(w1x) !== null;
-  // im Startquote-Fall nur EINE Handlungszahl (die für Montag) – hier nur der Prozentsatz der Woche
-  box.innerHTML = `<b>${t("this_week")}: ${pc(K * done, acc)}</b>` + (startFc ? "" : `<br>${txt(rw)}`);
-  // Block 2: aktuelle Uber-Quote (Basis + diese Woche), eigene Farbe
-  const b2 = $("result2");
-  const w1s = prevWeeks && prevWeeks[0];
-  if (mode === "start" && w1s && w1s.total > 0 && dv(w1s) !== null) {
-    // Startquote-Fall (z. B. Kirill): Ubers Montagszahl enthält eine alte, schlechte Woche, die am Montag herausfällt.
-    // Entscheidend ist daher der Montag: letzte Woche + diese Woche. Das ist die Hauptzahl; „jetzt“ nur klein darunter.
-    const Cf = K * (done + dv(w1s)), Tf = acc + w1s.total, rf = res(Cf, Tf);
-    b2.hidden = false; b2.className = cls(rf, 100 * Cf / Tf);
-    // Octopy erst während der Vorwoche verbunden → angenommen evtl. zu niedrig → nie grün, Hinweis
-    if (!w1s.complete && b2.className === "result ok") b2.className = "result warn";
-    b2.innerHTML = `<b>${t("by_monday")}: ${pc(Cf, Tf)}</b><br>${rf >= 0 ? t("reserve", { n: rf }) : t("need_by_monday", { n: -rf })}<br><span class="small">${t("now_with_old", { p: pc(C, T) })}</span>` + (w1s.complete ? "" : `<br><span class="small">${t("prev_partial")}</span>`);
-  } else if (mode === "start" && w1s && w1s.total > 0) {
-    // Vorwoche ohne eingetragenes „durchgeführt“ → keine irreführende Riesenzahl, sondern Bitte um Eintrag
-    b2.hidden = false; b2.className = "result warn";
-    b2.innerHTML = `<b>${t("need_prev_done")}</b>`;
-  } else if (T !== acc) {
-    // Prognose: am Montag fällt die ältere Woche heraus; Basis = Vorwoche + diese Woche (Stand jetzt)
-    const w1 = prevWeeks && prevWeeks[0];
-    const hasFc = w1 && w1.total > 0 && w1.complete && dv(w1) !== null;
-    const Cf = hasFc ? K * (done + dv(w1)) : 0, Tf = hasFc ? acc + w1.total : 0;
-    // Farbe und Puffer nach der schlechteren der beiden Zahlen (jetzt / Montag) – nie falsch beruhigen
-    let r = res(C, T), q = 100 * C / T;
-    if (hasFc) { r = Math.min(r, res(Cf, Tf)); q = Math.min(q, 100 * Cf / Tf); }
-    b2.hidden = false; b2.className = cls(r, q);
-    const fc = hasFc ? `<br><span class="small">${t("monday_fc", { p: pc(Cf, Tf) })}</span>` : "";
-    b2.innerHTML = `<b>${t("cur_quota")}: ${pc(C, T)}</b><br>${txt(r)}${fc}`;
-  } else b2.hidden = true;
-  more.innerHTML = `${t("week_real", { d: done, a: acc })}<br><span class="small">${how}</span>` + (prevWeeks === null ? `<br><span class="small">${t("prev_fail")}</span>` : "");
+  const info = [];
+  const w1 = prevWeeks && prevWeeks[0], w2 = prevWeeks && prevWeeks[1];
+  if (w1 && w1.total > 0 && dv(w1) !== null) info.push(t("info_monday", { p: pc(done + dv(w1), acc + w1.total) }));
+  if (w1 && w2 && w1.total > 0 && w2.total > 0 && dv(w1) !== null && dv(w2) !== null) info.push(t("info_3w", { p: pc(done + dv(w1) + dv(w2), acc + w1.total + w2.total) }));
+  if (prevWeeks === null) info.push(t("prev_fail"));
+  more.innerHTML = info.length ? `<span class="small">${t("info_head")}</span><br>` + info.join("<br>") : `<span class="small">${t("info_none")}</span>`;
 }
 
 let me = null;
