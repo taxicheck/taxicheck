@@ -319,7 +319,7 @@ function calc() {
   const txt = (r) => (r >= 0 ? t("reserve", { n: r }) : t("below", { n: -r }));
   const pc = (C, T) => nf.format(100 * C / T) + " %";
   const dv = (w) => { const v = LS.get(weekKey(w.since)); return v === null || v === "" ? null : Number(v); };
-  let C, T, how;
+  let C, T, how, mode = "two";
   if (prevWeeks && prevWeeks.length === 2 && prevWeeks.every((w) => w.total > 0 && w.complete && dv(w) !== null)) {
     // Uber rechnet über die letzten 14 Tage (geprüft an 3 Montagsmeldungen)
     // Basis = die 2 vollen Vorwochen (daraus kommt Ubers Montagszahl), dazu die laufende Woche; nichts fällt heraus
@@ -334,7 +334,7 @@ function calc() {
     const p2 = prevWeeks && prevWeeks[1] && prevWeeks[1].complete ? prevWeeks[1].total : 0;
     const W = p1 && p2 ? p1 + p2 : p1 ? 2 * p1 : 0;
     if (W && sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
-      T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { s: sv, w: W });
+      T = W + acc; C = st * W / 100 + K * done; how = t("est_note", { s: sv, w: W }); mode = "start";
     } else { T = acc; C = K * done; how = ""; }
   }
   // rot unter 50 %, gelb bis 53 % (Rechnung noch nicht bestätigt, Fehler bis ~2,7 Punkte), sonst grün
@@ -342,10 +342,25 @@ function calc() {
   // Block 1: diese Woche (darauf hat der Fahrer jetzt Einfluss)
   const rw = res(K * done, acc);
   box.className = cls(rw, 100 * K * done / acc);
-  box.innerHTML = `<b>${t("this_week")}: ${pc(K * done, acc)}</b><br>${txt(rw)}`;
+  const w1x = prevWeeks && prevWeeks[0], startFc = mode === "start" && w1x && w1x.total > 0 && dv(w1x) !== null;
+  // im Startquote-Fall nur EINE Handlungszahl (die für Montag) – hier nur der Prozentsatz der Woche
+  box.innerHTML = `<b>${t("this_week")}: ${pc(K * done, acc)}</b>` + (startFc ? "" : `<br>${txt(rw)}`);
   // Block 2: aktuelle Uber-Quote (Basis + diese Woche), eigene Farbe
   const b2 = $("result2");
-  if (T !== acc) {
+  const w1s = prevWeeks && prevWeeks[0];
+  if (mode === "start" && w1s && w1s.total > 0 && dv(w1s) !== null) {
+    // Startquote-Fall (z. B. Kirill): Ubers Montagszahl enthält eine alte, schlechte Woche, die am Montag herausfällt.
+    // Entscheidend ist daher der Montag: letzte Woche + diese Woche. Das ist die Hauptzahl; „jetzt“ nur klein darunter.
+    const Cf = K * (done + dv(w1s)), Tf = acc + w1s.total, rf = res(Cf, Tf);
+    b2.hidden = false; b2.className = cls(rf, 100 * Cf / Tf);
+    // Octopy erst während der Vorwoche verbunden → angenommen evtl. zu niedrig → nie grün, Hinweis
+    if (!w1s.complete && b2.className === "result ok") b2.className = "result warn";
+    b2.innerHTML = `<b>${t("by_monday")}: ${pc(Cf, Tf)}</b><br>${rf >= 0 ? t("reserve", { n: rf }) : t("need_by_monday", { n: -rf })}<br><span class="small">${t("now_with_old", { p: pc(C, T) })}</span>` + (w1s.complete ? "" : `<br><span class="small">${t("prev_partial")}</span>`);
+  } else if (mode === "start" && w1s && w1s.total > 0) {
+    // Vorwoche ohne eingetragenes „durchgeführt“ → keine irreführende Riesenzahl, sondern Bitte um Eintrag
+    b2.hidden = false; b2.className = "result warn";
+    b2.innerHTML = `<b>${t("need_prev_done")}</b>`;
+  } else if (T !== acc) {
     // Prognose: am Montag fällt die ältere Woche heraus; Basis = Vorwoche + diese Woche (Stand jetzt)
     const w1 = prevWeeks && prevWeeks[0];
     const hasFc = w1 && w1.total > 0 && w1.complete && dv(w1) !== null;

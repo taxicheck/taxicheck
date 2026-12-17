@@ -6,6 +6,11 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    prev_partial: "Octopy подключён не с начала прошлой недели — квота может быть немного ниже.",
+    need_prev_done: "Впишите «выполнено» за прошлую неделю: «Ещё» → «Последние 4 недели». Без этого квоту Uber не посчитать.",
+    by_monday: "Квота Uber в понедельник",
+    need_by_monday: "До конца воскресенья выполните подряд без отмен: {n}",
+    now_with_old: "Сейчас Uber ещё учитывает старую неделю: {p}. В понедельник она уйдёт.",
     lab_only: "Это тестовая страница владельца. Доступа нет.",
     of: "{d} из {a}",
     real_note: "3 недели: выполнено {d} из {a} принятых",
@@ -91,6 +96,11 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    prev_partial: "Octopy war nicht ab Beginn der Vorwoche verbunden – die Quote kann etwas niedriger sein.",
+    need_prev_done: "Trage „durchgeführt“ für die Vorwoche ein: „Mehr“ → „Letzte 4 Wochen“. Sonst lässt sich die Uber-Quote nicht berechnen.",
+    by_monday: "Uber-Quote am Montag",
+    need_by_monday: "Bis Sonntagnacht {n} Fahrten am Stück ohne Storno durchführen",
+    now_with_old: "Jetzt zählt Uber noch eine alte Woche mit: {p}. Am Montag fällt sie weg.",
     lab_only: "Das ist eine Testseite des Inhabers. Kein Zugang.",
     of: "{d} von {a}",
     real_note: "3 Wochen: {d} von {a} angenommenen durchgeführt",
@@ -176,6 +186,11 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    prev_partial: "Octopy was not connected from the start of last week – the rate may be a bit lower.",
+    need_prev_done: "Enter “completed” for last week: “More” → “Last 4 weeks”. Without it the Uber rate can’t be calculated.",
+    by_monday: "Uber rate on Monday",
+    need_by_monday: "By Sunday night complete {n} trips in a row without cancelling",
+    now_with_old: "Right now Uber still counts an old week: {p}. It drops out on Monday.",
     lab_only: "This is the owner’s test page. No access.",
     of: "{d} of {a}",
     real_note: "3 weeks: {d} of {a} accepted completed",
