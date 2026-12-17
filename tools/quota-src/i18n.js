@@ -6,6 +6,7 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    lab_only: "Это тестовая страница владельца. Доступа нет.",
     of: "{d} из {a}",
     real_note: "3 недели: выполнено {d} из {a} принятых",
     week_real: "Эта неделя: выполнено {d} из {a} принятых",
@@ -90,6 +91,7 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    lab_only: "Das ist eine Testseite des Inhabers. Kein Zugang.",
     of: "{d} von {a}",
     real_note: "3 Wochen: {d} von {a} angenommenen durchgeführt",
     week_real: "Diese Woche: {d} von {a} angenommenen durchgeführt",
@@ -174,6 +176,7 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    lab_only: "This is the owner’s test page. No access.",
     of: "{d} of {a}",
     real_note: "3 weeks: {d} of {a} accepted completed",
     week_real: "This week: {d} of {a} accepted completed",

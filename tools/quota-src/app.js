@@ -8,6 +8,7 @@ const BOT = "octopy_de_bot";
 const ACCESS_URL = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
 // Octopy schickt nur Aufträge: jede eingehende Nachricht = ein angenommener Auftrag (Preis links, rechts, "Unbekannt", andere Sprachen – egal)
 const ORDER_RE = /\S/;
+const LAB = /\/q\/lab-/.test(location.pathname);   // Versuchsseite nur für den Inhaber
 const LS = {
   get: (k, d = null) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
@@ -379,6 +380,8 @@ async function openMain() {
   if (st === "nofleet") { LS.del("tq_fleet"); await openMain(); err(t("err_nofleet")); return; }
   if (st === "blocked" || st === "killed") { show("screen-blocked"); try { await client.invoke(new Api.auth.LogOut()); } catch {} LS.del("tq_session"); return; }
   if (st !== "ok") { show("screen-wait"); return; }
+  // Labor-Version: nur der Inhaber; alle anderen sehen „kein Zugang“ (Telegram-Konto bleibt angemeldet, nur diese Seite ist gesperrt)
+  if (LAB && !isOwner) { show("screen-blocked"); const bp = document.querySelector("#screen-blocked p"); bp.removeAttribute("data-t"); bp.textContent = t("lab_only"); return; }
   show("screen-main");
   $("addfleet").hidden = !!LS.get("tq_fleet") || isOwner;
   $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");
