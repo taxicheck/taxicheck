@@ -310,15 +310,41 @@ function calc() {
   const nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   const pc = (d, a) => nf.format(100 * d / a) + " %";
 
-  // Block 1: offizielle Uber-Zahl vom Montag – so wie Uber sie geschickt hat, ohne Umrechnung
-  const st = parseFloat(sv);
+  // Block 1: GESAMT – Start = Ubers Zahl vom Montag, dazu laufend die Aufträge dieser Woche.
+  // Gewicht des Starts = angenommene Aufträge der Vorwoche (laut Octopy); ohne Vorwoche: 150.
+  const st = parseFloat(sv), hasSt = sv !== "" && !isNaN(st) && st >= 0 && st <= 100;
   b2.hidden = false;
-  if (sv !== "" && !isNaN(st) && st >= 0 && st <= 100) {
-    b2.className = "result " + (st < 50 ? "bad" : st < 53 ? "warn" : "ok");
-    b2.innerHTML = `<b>${t("uber_monday")}: ${nf.format(st)} %</b><br><span class="small">${t("uber_monday_note")}</span>`;
-  } else {
+  const doneN = parseInt($("in-done").value, 10), accN = lastReport.total;
+  let q0 = null;
+  if (!hasSt) {
     b2.className = "result warn";
     b2.innerHTML = `<b>${t("enter_uber_monday")}</b>`;
+  } else if (isNaN(doneN) && accN > 0) {
+    // ohne „durchgeführt“ wäre die Gesamtquote nur der Start → könnte falsch beruhigen
+    b2.className = "result warn";
+    b2.innerHTML = `<b>${t("enter_done")}</b>`;
+  } else {
+    // Regel des Inhabers: Gesamt = (Uber-Zahl am Montag + Prozent dieser Woche) : 2
+    const d0 = isNaN(doneN) ? 0 : doneN;
+    if (accN === 0) {
+      q0 = st;
+      b2.className = "result " + (st < 51.5 ? "bad" : st < 53 ? "warn" : "ok");
+      b2.innerHTML = `<b>${t("total_line", { p: nf.format(st) + " %" })}</b><br><span class="small">${t("uber_monday_note")}</span>`;
+    } else {
+      const wp = 100 * d0 / accN;
+      q0 = (st + wp) / 2;
+      // Ziel intern 51,5 % (wie bei der Woche) → nötiger Wochenanteil Tf
+      const Tf = (2 * 51.5 - st) / 100;
+      let line;
+      if (Tf >= 1) line = t("total_noway");
+      else if (Tf <= 0) line = "";
+      else {
+        const x0 = d0 / Tf - accN;
+        line = x0 >= 0 ? t("total_skip", { n: Math.floor(x0) }) : t("total_need", { n: Math.ceil((Tf * accN - d0) / (1 - Tf)) });
+      }
+      b2.className = "result " + (q0 < 51.5 ? "bad" : q0 < 53 ? "warn" : "ok");
+      b2.innerHTML = `<b>${t("total_line", { p: nf.format(q0) + " %" })}</b>` + (line ? `<br>${line}` : "") + `<br><span class="small">${t("total_note", { s: nf.format(st), w: nf.format(wp) })}</span>`;
+    }
   }
 
   // Block 2: nur diese Woche – echte Zahlen, keine Annahmen
@@ -329,7 +355,7 @@ function calc() {
   // Ziel „über 50 %“; intern 51,5 %, weil unser Zählstand ~1 Punkt über Ubers Zahl liegt (bleibt unsichtbar, nur etwas vorsichtiger)
   const S = 0.515, x = done / S - acc;
   const r = x >= 0 ? Math.floor(x) : -Math.ceil((S * acc - done) / (1 - S));
-  const uberLow = sv !== "" && !isNaN(st) && st < 50;
+  const uberLow = q0 !== null && q0 < 51.5;
   let wc = r < 0 ? "bad" : 100 * done / acc < 53 ? "warn" : "ok";
   if (uberLow && wc === "ok") wc = "warn";   // Uber noch unter 50 % → eine gute Woche ist nicht „alles in Ordnung“
   box.className = "result " + wc;
