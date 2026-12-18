@@ -4,7 +4,10 @@ import { T, LANGS, RTL } from "./i18n.js";
 
 const API_ID = 38382964;
 const API_HASH = "__API_HASH__";
-const BOT = "octopy_de_bot";
+// Seiten /q/niko-… (u. ä.) lesen den REBUPRO-Bot statt Octopy – gleiche Regel: jede Nachricht = ein angenommener Auftrag
+const REBU = /\/q\/(niko|rebu)-/.test(location.pathname);
+const BOT = REBU ? "REBUPROBOT" : "octopy_de_bot";
+const BOT_NAME = REBU ? "REBUPRO" : "Octopy";
 const ACCESS_URL = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
 // Octopy schickt nur Aufträge: jede eingehende Nachricht = ein angenommener Auftrag (Preis links, rechts, "Unbekannt", andere Sprachen – egal)
 const ORDER_RE = /\S/;
@@ -27,7 +30,7 @@ function pickLang() {
   return "en";
 }
 let lang = pickLang();
-const t = (k, vars = {}) => (T[lang][k] || T.en[k] || k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? "");
+const t = (k, vars = {}) => (T[lang][k] || T.en[k] || k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? "").replace(/Octopy/g, BOT_NAME);
 
 function applyLang() {
   document.documentElement.lang = lang;
