@@ -8,16 +8,42 @@
                set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
   const post = (body) => fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).then((r) => r.json());
   const say = (t) => { $("gateText").textContent = t; };
+  const NK = "navigator-nonce";
+  let polling = null;
   function showLogin(text) {
-    say(text || "Войдите через Telegram. Игорь получит запрос и откроет доступ.");
-    $("tgBtn").innerHTML = "";
-    const s = document.createElement("script");
-    s.async = true; s.src = "https://telegram.org/js/telegram-widget.js?22";
-    s.setAttribute("data-telegram-login", BOT); s.setAttribute("data-size", "large");
-    s.setAttribute("data-auth-url", location.origin + location.pathname);   // возврат сюда же — надёжнее на iPhone
-    s.setAttribute("data-request-access", "write");
-    $("tgBtn").appendChild(s);
+    say(text || "Нажмите кнопку — откроется Telegram, там нажмите «Старт» (Start) и вернитесь сюда.");
+    $("tgBtn").innerHTML = '<button id="tgGo">Войти через Telegram</button><p><small id="tgAlt"></small></p>';
+    $("tgGo").onclick = goTelegram;
+    if (ls.get(NK)) startPolling();
   }
+  async function goTelegram() {
+    const a = new Uint8Array(24); crypto.getRandomValues(a);
+    const n = Array.from(a, (x) => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 56]).join("");
+    try { const r = await post({ type: "nav_start", nonce: n }); if (!r.ok) throw 0; } catch (e) { return say("Нет связи с сервером. Попробуйте ещё раз."); }
+    ls.set(NK, n);
+    $("tgAlt").innerHTML = 'Если Telegram не открылся: <a href="https://t.me/' + BOT + '?start=nav_' + n + '">открыть бота</a>';
+    say("В Telegram нажмите «Старт» (Start), потом вернитесь сюда — вход произойдёт сам.");
+    startPolling();
+    location.href = "tg://resolve?domain=" + BOT + "&start=nav_" + n;
+  }
+  function startPolling() {
+    if (polling) return;
+    const t0 = Date.now();
+    const tick = async () => {
+      const n = ls.get(NK);
+      if (!n || Date.now() - t0 > 10 * 60 * 1000) return stopPolling();
+      try {
+        const r = await post({ type: "nav_poll", nonce: n });
+        if (r.status === "wait") return;
+        stopPolling(); ls.del(NK);
+        if (r.token) { ls.set(TK, r.token); return result(r); }
+        say("Ссылка входа устарела. Нажмите «Войти через Telegram» ещё раз.");
+      } catch (e) {}
+    };
+    polling = setInterval(tick, 2500); tick();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && polling) tick(); });
+  }
+  function stopPolling() { if (polling) clearInterval(polling); polling = null; }
   function open(r) {
     window.NAV_UID = r.id;
     $("gate").hidden = true; document.querySelector("main").hidden = false; document.querySelector("nav.nav").hidden = false;

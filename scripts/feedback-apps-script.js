@@ -327,7 +327,9 @@ function navLogin_(b) {
   const a = b.auth || {};
   if (!navVerify_(a)) return { status: "bad_login" };
   if (killed_()) return { status: "killed" };
-  const id = String(a.id).replace(/\D/g, ""), name = clean_([a.first_name, a.last_name].filter(Boolean).join(" "), 80), user = clean_(a.username || "", 40);
+  return navIssue_(String(a.id).replace(/\D/g, ""), clean_([a.first_name, a.last_name].filter(Boolean).join(" "), 80), clean_(a.username || "", 40));
+}
+function navIssue_(id, name, user) {                       // id уже проверен: подпись Telegram или сообщение боту
   const owner = id === String(P.getProperty("OWNER_CHAT_ID"));
   const tok = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, ""), th = sha_(tok);
   let st, isNew = false;
@@ -353,6 +355,27 @@ function navAsk_(id, name, user) {
     { reply_markup: navKb_(id, "pending") });
 }
 const navKb_ = (id, st) => ({ inline_keyboard: [[{ text: (st === "ok" ? "✅ Пущен" : "✅ Принять"), callback_data: "nok:" + id }, { text: (st === "blocked" ? "⛔ Заблокирован" : "⛔ Заблокировать"), callback_data: "nno:" + id }]] });
+const navNonce_ = (n) => /^[A-Za-z0-9]{24,48}$/.test(String(n || "")) ? String(n) : "";
+function navStart_(b) {                                    // приложение открывает t.me/бот?start=nav_<nonce> и ждёт
+  const n = navNonce_(b.nonce); if (!n) return { ok: false };
+  CacheService.getScriptCache().put("nv" + n, "wait", 600);
+  return { ok: true };
+}
+function navPoll_(b) {
+  const n = navNonce_(b.nonce), c = CacheService.getScriptCache(); if (!n) return { status: "none" };
+  const v = c.get("nv" + n);
+  if (!v) return { status: "expired" };
+  if (v === "wait") return { status: "wait" };
+  c.remove("nv" + n);                                      // токен отдаётся один раз
+  return JSON.parse(v);
+}
+function navBotLogin_(m, n) {
+  const c = CacheService.getScriptCache();
+  if (c.get("nv" + n) !== "wait") { send_(String(m.chat.id), "Ссылка входа устарела. Откройте Navigator и нажмите «Войти» ещё раз."); return; }
+  const f = m.from, r = navIssue_(String(f.id), clean_([f.first_name, f.last_name].filter(Boolean).join(" "), 80), clean_(f.username || "", 40));
+  c.put("nv" + n, JSON.stringify(r), 600);
+  send_(String(m.chat.id), r.status === "ok" ? "✅ Вход в Navigator выполнен. Вернитесь в приложение." : r.status === "pending" ? "Запрос отправлен Игорю. Вернитесь в Navigator — после одобрения нажмите «Проверить ещё раз»." : "Доступ к Navigator закрыт.");
+}
 function navCheck_(b) {
   const tok = String(b.token || "");
   if (tok.length < 40) return { status: "none" };
@@ -389,6 +412,8 @@ function doPost(e) {
   if (b.type === "access") return out_(accRequest_(b));
   if (b.type === "nav_login") return out_(navLogin_(b));
   if (b.type === "nav_check") return out_(navCheck_(b));
+  if (b.type === "nav_start") return out_(navStart_(b));
+  if (b.type === "nav_poll") return out_(navPoll_(b));
   if (b.type === "report") return out_(report_(b));
   if (b.type === "fleet_list") return out_(fleetList_(b));
   if (b.type === "fleet_uber") return out_(fleetUber_(b));
@@ -530,6 +555,7 @@ function tg_(u) {
     else send_(chat, "Код не подошёл.");
     return;
   }
+  if (m.text.indexOf("/start nav_") === 0) { navBotLogin_(m, navNonce_(m.text.slice(11).trim())); return; }
   if (m.text.indexOf("/start") === 0) { cache.put(key, JSON.stringify({ step: 0, lang: lang }), 3600); send_(chat, q.hi); return; }
 
   const st = JSON.parse(cache.get(key) || "null");
