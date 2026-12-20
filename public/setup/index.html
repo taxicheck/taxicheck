@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Обновить скрипт TaxiCheck</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--text:#16201c;--muted:#5d6b65;--line:#d9e0dc;--accent:#1f7a3f;--accent-text:#fff;--warn:#8a5a00;--warnbg:#fff4dc}
+@media (prefers-color-scheme:dark){:root{--bg:#101c1a;--card:#1b2c28;--text:#f2f5f3;--muted:#a9bbb3;--line:#3a5149;--accent:#b5ed83;--accent-text:#132016;--warn:#ffd399;--warnbg:#3a3020}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:720px;margin:auto;padding:20px 16px 60px}h1{font-size:26px;line-height:1.2;margin:8px 0 6px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-text);font-weight:800;margin-right:8px}
+h2{font-size:19px;margin:0 0 8px;display:flex;align-items:center}
+.btn{display:block;width:100%;text-align:center;background:var(--accent);color:var(--accent-text);border:0;border-radius:12px;padding:14px;font:700 17px system-ui,sans-serif;text-decoration:none;cursor:pointer;margin:10px 0 4px}
+.note{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:15px}
+ol{padding-left:20px;margin:6px 0}li{margin:5px 0}b{font-weight:700}.muted{color:var(--muted);font-size:15px}
+textarea{width:100%;height:120px;font:12px monospace;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);padding:8px}
+#ok{color:var(--accent);font-weight:700;min-height:24px}
+</style></head><body><main>
+<h1>Обновить скрипт TaxiCheck</h1>
+<p class="muted">5 минут. Делать <b>с компьютера</b> — на телефоне редактор Google работает плохо. Войдите в Google под glad2trans@gmail.com.</p>
+
+<div class="step"><h2><span class="num">1</span>Скопировать новый код</h2>
+<button class="btn" id="copy">Скопировать код</button><div id="ok" role="status"></div>
+<details><summary class="muted">Если кнопка не сработала</summary><p class="muted">Нажмите в поле ниже, затем Ctrl+A и Ctrl+C (на Mac — Cmd+A и Cmd+C).</p><textarea id="code" readonly>Загружаю…</textarea></details></div>
+
+<div class="step"><h2><span class="num">2</span>Вставить код в скрипт</h2>
+<a class="btn" href="https://script.google.com/d/1ve7pEyGfE03_oXeGMU2eYsdoj3rscAanofym-1k3b6HJTeOrvdXi8mC7/edit" target="_blank" rel="noopener">Открыть скрипт «TaxiCheck Отзывы»</a>
+<ol><li>Откроется редактор с кодом. Щёлкните мышкой в любом месте кода.</li>
+<li>Нажмите <b>Ctrl+A</b> (выделить всё), потом <b>Ctrl+V</b> (вставить). Старый код заменится новым.</li>
+<li>Нажмите <b>Ctrl+S</b> (сохранить). На Mac везде Cmd вместо Ctrl.</li></ol></div>
+
+<div class="step"><h2><span class="num">3</span>Выпустить новую версию</h2>
+<ol><li>Справа вверху синяя кнопка <b>«Начать развёртывание»</b> (или «Развернуть») → <b>«Управление развёртываниями»</b>.</li>
+<li>Справа вверху значок <b>карандаша ✏️</b> (изменить).</li>
+<li>В поле <b>«Версия»</b> выберите <b>«Новая версия»</b>.</li>
+<li>Внизу кнопка <b>«Развернуть»</b> → «Готово».</li></ol>
+<p class="note">Важно: не нажимайте «Новое развёртывание» — иначе сменится адрес и сайт с приложениями перестанут работать.</p></div>
+
+<div class="step"><h2><span class="num">4</span>Включить ежедневный анализ</h2>
+<ol><li>Вверху над кодом, рядом с кнопкой <b>«▷ Выполнить»</b>, есть список с названием функции. Выберите в нём <b>installNavReport</b>.</li>
+<li>Нажмите <b>«▷ Выполнить»</b>.</li>
+<li>Если появится «Требуется авторизация»: <b>«Проверить разрешения»</b> → ваш аккаунт → <b>«Дополнительные настройки»</b> → <b>«Перейти на страницу проекта»</b> → <b>«Разрешить»</b>. Это ваш собственный скрипт, Google просто так предупреждает.</li>
+<li>Внизу появится «Выполнение завершено».</li></ol></div>
+
+<div class="step"><h2><span class="num">5</span>Проверить</h2>
+<a class="btn" href="https://docs.google.com/spreadsheets/d/1HqyrW-k6mujxcsaTOKBS2kV078juC3CxHRuefqNaNXs/edit" target="_blank" rel="noopener">Открыть таблицу</a>
+<p>Внизу таблицы должен появиться лист <b>«Navigator-анализ»</b>. Листы «Navigator-журнал» и «Navigator-события» появятся с первым замером и первым событием.</p>
+<p>В Navigator: вкладка <b>«Журнал»</b> → внизу должно быть «Все замеры в общей таблице».</p>
+<p class="muted">Что-то пошло не так — пришлите Claude снимок экрана.</p></div>
+</main>
+<script>
+const SRC="https://raw.githubusercontent.com/taxicheck/taxicheck/main/scripts/feedback-apps-script.js";
+let code="";
+fetch(SRC,{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{code=t;document.getElementById("code").value=t}).catch(()=>{document.getElementById("code").value="Не удалось загрузить код. Обновите страницу.";});
+document.getElementById("copy").onclick=async()=>{const ok=document.getElementById("ok");
+  if(!code){ok.textContent="Код ещё загружается, нажмите через секунду.";return}
+  try{await navigator.clipboard.writeText(code);ok.textContent="✓ Скопировано ("+code.split("\n").length+" строк). Переходите к шагу 2."}
+  catch(e){const ta=document.getElementById("code");ta.closest("details").open=true;ta.focus();ta.select();ok.textContent="Выделил код в поле ниже — нажмите Ctrl+C."}};
+</script></body></html>
