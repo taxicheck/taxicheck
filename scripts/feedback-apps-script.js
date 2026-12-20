@@ -194,6 +194,7 @@ function report_(b) {
       s.appendRow([id, f.code, "'" + week, acc, done, perJ, new Date(), maxJ, "", ""]);
     }
   } finally { lock.releaseLock(); }
+  if (isOwn && b.stats && typeof b.stats === "object") { try { stats_(week, b.stats); } catch (x) { console.error(x); } }
   return { ok: true };
 }
 function fleetUber_(b) {                        // официальная квота Uber, которую шеф вписывает сам
@@ -289,6 +290,24 @@ function installFleetDigest() {                 // один раз запуст�
 }
 
 // ---- Сайт: список опубликованных
+// ---- Статистика владельца для ChatGPT: отдельная таблица, только цифры (без имён, Telegram ID, пассажиров, сессий)
+const STATS_ID = "1-kbUvTGgtxIpr3503Miazr9Z9f1qqfta_8BAfelocqM"; // «TaxiCheck — статистика (для ChatGPT)»
+function stats_(week, st) {
+  const n = (v) => (v === null || v === undefined || v === "" || isNaN(Number(v))) ? "" : Math.max(-100000, Math.min(100000, Number(v)));
+  const sh = SpreadsheetApp.openById(STATS_ID).getSheets()[0];
+  const row = [week, n(st.accepted), n(st.done), n(st.week_pct), n(st.week_can_skip), n(st.week_need), n(st.uber_monday),
+    n(st.total_pct), n(st.total_can_skip), n(st.total_need), n(st.claude_2w_pct), new Date()];
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+  const last = sh.getLastRow();
+  const weeks = last < 2 ? [] : sh.getRange(2, 1, last - 1, 1).getValues().map((r) => wk_(r[0]));
+  const i = weeks.indexOf(week);
+  row[0] = "'" + week;
+  if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]);
+  else sh.appendRow(row);
+  } finally { lock.releaseLock(); }
+}
+
 function doGet(e) {
   if (e && e.parameter && e.parameter.access) { const f = accFind_(e.parameter.access); return out_({ status: String(e.parameter.access) === String(P.getProperty("OWNER_CHAT_ID")) ? "ok" : f ? f.status : "none" }); }
   const scope = e && e.parameter && e.parameter.scope, s = sheet_(), n = s.getLastRow();

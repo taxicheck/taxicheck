@@ -290,6 +290,7 @@ function renderReport(r) {
   calc();
 }
 
+let STATS = {};   // nur Inhaber: fertige Zahlen fürs Statistik-Blatt (für ChatGPT), keine Personendaten
 function sendReport() {
   const fleet = LS.get("tq_fleet") || (isOwner ? "OWNER" : "");
   if (!fleet || !lastReport || !me) return;
@@ -298,6 +299,7 @@ function sendReport() {
     const d = parseInt($("in-done").value, 10), ws = lastReport.since;
     const body = { type: "report", tg_id: String(me.id), fleet, week: `${ws.getFullYear()}-${String(ws.getMonth() + 1).padStart(2, "0")}-${String(ws.getDate()).padStart(2, "0")}`,
       accepted: lastReport.total, done: isNaN(d) ? "" : d, per: lastReport.perDay };
+    if (isOwner && fleet === "OWNER") body.stats = Object.assign({}, STATS, { updated: new Date().toISOString() });
     fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).catch(() => {});
   }, 1500);
 }
@@ -319,6 +321,8 @@ function calc() {
   b2.hidden = false;
   const doneN = parseInt($("in-done").value, 10), accN = lastReport.total;
   let q0 = null;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  STATS = { week: ymd(lastReport.since), accepted: accN, done: isNaN(doneN) ? null : doneN, uber_monday: hasSt ? st : null };
   if (!hasSt) {
     b2.className = "result warn";
     b2.innerHTML = `<b>${t("enter_uber_monday")}</b>`;
@@ -330,7 +334,7 @@ function calc() {
     // Regel des Inhabers: Gesamt = (Uber-Zahl am Montag + Prozent dieser Woche) : 2
     const d0 = isNaN(doneN) ? 0 : doneN;
     if (accN === 0) {
-      q0 = st;
+      q0 = st; STATS.total_pct = r1(st);
       b2.className = "result " + (st < 51.5 ? "bad" : st < 53 ? "warn" : "ok");
       b2.innerHTML = `<b>${t("total_line", { p: nf.format(st) + " %" })}</b><br><span class="small">${t("uber_monday_note")}</span>`;
     } else {
@@ -344,7 +348,9 @@ function calc() {
       else {
         const x0 = d0 / Tf - accN;
         line = x0 >= 0 ? t("total_skip", { n: Math.floor(x0) }) : t("total_need", { n: Math.ceil((Tf * accN - d0) / (1 - Tf)) });
+        if (x0 >= 0) STATS.total_can_skip = Math.floor(x0); else STATS.total_need = Math.ceil((Tf * accN - d0) / (1 - Tf));
       }
+      STATS.total_pct = r1(q0); STATS.week_pct = r1(wp);
       b2.className = "result " + (q0 < 51.5 ? "bad" : q0 < 53 ? "warn" : "ok");
       b2.innerHTML = `<b>${t("total_line", { p: nf.format(q0) + " %" })}</b>` + (line ? `<br>${line}` : "") + `<br><span class="small">${t("total_note", { s: nf.format(st), w: nf.format(wp) })}</span>`;
     }
@@ -358,6 +364,7 @@ function calc() {
   // Ziel „über 50 %“; intern 51,5 %, weil unser Zählstand ~1 Punkt über Ubers Zahl liegt (bleibt unsichtbar, nur etwas vorsichtiger)
   const S = 0.515, x = done / S - acc;
   const r = x >= 0 ? Math.floor(x) : -Math.ceil((S * acc - done) / (1 - S));
+  STATS.week_pct = r1(100 * done / acc); if (r >= 0) STATS.week_can_skip = r; else STATS.week_need = -r;
   const uberLow = q0 !== null && q0 < 51.5;
   let wc = r < 0 ? "bad" : 100 * done / acc < 53 ? "warn" : "ok";
   if (uberLow && wc === "ok") wc = "warn";   // Uber noch unter 50 % → eine gute Woche ist nicht „alles in Ordnung“
@@ -373,6 +380,7 @@ function calc() {
   if (w1 && w2 && w1.total > 0 && w2.total > 0 && dv(w1) !== null && dv(w2) !== null) info.push(t("info_3w", { p: pc(done + dv(w1) + dv(w2), acc + w1.total + w2.total) }));
   if (prevWeeks === null) info.push(t("prev_fail"));
   // Nur für den Inhaber: zweite Logik zum Vergleich (2 volle Wochen = Vorwoche + diese Woche)
+  if (isOwner && w1 && w1.total > 0 && dv(w1) !== null && acc > 0) STATS.claude_2w_pct = r1(100 * (done + dv(w1)) / (acc + w1.total));
   if (isOwner && w1 && w1.total > 0 && dv(w1) !== null && !b2.hidden && acc > 0)
     b2.innerHTML += `<br><span class="small">${t("claude_2w", { p: pc(done + dv(w1), acc + w1.total), d: done + dv(w1), a: acc + w1.total })}</span>`;
   more.innerHTML = info.length ? `<span class="small">${t("info_head")}</span><br>` + info.join("<br>") : `<span class="small">${t("info_none")}</span>`;
