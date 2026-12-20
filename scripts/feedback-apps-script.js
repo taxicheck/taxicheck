@@ -308,6 +308,67 @@ function stats_(week, st) {
   } finally { lock.releaseLock(); }
 }
 
+// ---- Navigator München: отдельный вход через официальный Telegram Login (проверка подписи на сервере).
+// Свой лист «Navigator» и свои кнопки — доступы квоты не трогаются.
+const navSh_ = () => sh_("Navigator", ["TG ID", "Имя", "Username", "Первый запрос", "Последний вход", "Статус", "Токены (SHA-256)"]);
+const hex_ = (bytes) => bytes.map((b) => ((b + 256) % 256).toString(16).padStart(2, "0")).join("");
+const sha_ = (str) => hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, str, Utilities.Charset.UTF_8));
+function navVerify_(a) {                                   // https://core.telegram.org/widgets/login#checking-authorization
+  const token = P.getProperty("TELEGRAM_TOKEN");
+  if (!token || !a || !a.hash || !a.id || !a.auth_date) return false;
+  if (Date.now() / 1000 - Number(a.auth_date) > 86400) return false;
+  const dcs = Object.keys(a).filter((k) => k !== "hash" && a[k] !== undefined && a[k] !== null && a[k] !== "").sort().map((k) => k + "=" + a[k]).join("\n");
+  const key = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8);
+  const mac = hex_(Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_256, Utilities.newBlob(dcs).getBytes(), key));
+  return mac === String(a.hash).toLowerCase();
+}
+function navFind_(pred) { const r = rows_(navSh_()); for (let i = 0; i < r.length; i++) if (pred(r[i])) return { row: i + 2, r: r[i] }; return null; }
+function navLogin_(b) {
+  const a = b.auth || {};
+  if (!navVerify_(a)) return { status: "bad_login" };
+  if (killed_()) return { status: "killed" };
+  const id = String(a.id).replace(/\D/g, ""), name = clean_([a.first_name, a.last_name].filter(Boolean).join(" "), 80), user = clean_(a.username || "", 40);
+  const owner = id === String(P.getProperty("OWNER_CHAT_ID"));
+  const tok = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, ""), th = sha_(tok);
+  let st, isNew = false;
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const s = navSh_(), f = navFind_((r) => String(r[0]) === id);
+    if (f) {
+      st = owner ? "ok" : String(f.r[5]);
+      const toks = String(f.r[6] || "").split(",").filter(Boolean).slice(-4); toks.push(th);   // до 5 устройств
+      s.getRange(f.row, 2, 1, 6).setValues([[name, user, f.r[3], new Date(), st, toks.join(",")]]);
+    } else {
+      st = owner ? "ok" : "pending"; isNew = !owner;
+      s.appendRow([id, name, user, new Date(), new Date(), st, th]);
+    }
+  } finally { lock.releaseLock(); }
+  if (isNew) navAsk_(id, name, user);
+  else if (st === "blocked") alert_("nb" + id, "Заблокированный пытался войти в Navigator\nИмя: " + (name || "—") + "\nTelegram ID: " + id);
+  return { status: st, token: tok, name: name, admin: owner, id: id };
+}
+function navAsk_(id, name, user) {
+  const owner = P.getProperty("OWNER_CHAT_ID");
+  if (owner) send_(owner, "Запрос доступа к Navigator München\nИмя: " + (name || "—") + "\nUsername: " + (user ? "@" + user : "—") + "\nTelegram ID: " + id + " (проверен Telegram)",
+    { reply_markup: navKb_(id, "pending") });
+}
+const navKb_ = (id, st) => ({ inline_keyboard: [[{ text: (st === "ok" ? "✅ Пущен" : "✅ Принять"), callback_data: "nok:" + id }, { text: (st === "blocked" ? "⛔ Заблокирован" : "⛔ Заблокировать"), callback_data: "nno:" + id }]] });
+function navCheck_(b) {
+  const tok = String(b.token || "");
+  if (tok.length < 40) return { status: "none" };
+  const th = sha_(tok), f = navFind_((r) => String(r[6] || "").split(",").indexOf(th) >= 0);
+  if (!f) return { status: "none" };
+  if (killed_()) return { status: "killed" };
+  const owner = String(f.r[0]) === String(P.getProperty("OWNER_CHAT_ID"));
+  return { status: owner ? "ok" : String(f.r[5]), name: String(f.r[1]), admin: owner, id: String(f.r[0]) };
+}
+function navSet_(id, st) {
+  const f = navFind_((r) => String(r[0]) === String(id));
+  if (!f) return false;
+  navSh_().getRange(f.row, 6).setValue(st);
+  return true;
+}
+
 function doGet(e) {
   if (e && e.parameter && e.parameter.access) { const f = accFind_(e.parameter.access); return out_({ status: String(e.parameter.access) === String(P.getProperty("OWNER_CHAT_ID")) ? "ok" : f ? f.status : "none" }); }
   const scope = e && e.parameter && e.parameter.scope, s = sheet_(), n = s.getLastRow();
@@ -326,6 +387,8 @@ function doPost(e) {
   if (b.update_id !== undefined) { try { tg_(b); } catch (x) { console.error(x); } return HtmlService.createHtmlOutput("ok"); } // HtmlService отвечает 200 без переадресации — иначе Telegram видит 302 и повторяет
   if (b.hp) return out_({ ok: true });                       // ловушка для ботов
   if (b.type === "access") return out_(accRequest_(b));
+  if (b.type === "nav_login") return out_(navLogin_(b));
+  if (b.type === "nav_check") return out_(navCheck_(b));
   if (b.type === "report") return out_(report_(b));
   if (b.type === "fleet_list") return out_(fleetList_(b));
   if (b.type === "fleet_uber") return out_(fleetUber_(b));
@@ -387,6 +450,12 @@ function tg_(u) {
     }
     if (String(c.from.id) !== owner) return;
     const [act, id] = String(c.data).split(":");
+    if (act === "nok" || act === "nno") {                  // Navigator: решение можно менять сколько угодно раз
+      const st = act === "nok" ? "ok" : "blocked", done = navSet_(id, st);
+      api_("answerCallbackQuery", { callback_query_id: c.id, text: done ? (st === "ok" ? "Navigator: доступ открыт" : "Navigator: заблокирован") : "Не найдено" });
+      if (done) api_("editMessageReplyMarkup", { chat_id: c.message.chat.id, message_id: c.message.message_id, reply_markup: navKb_(id, st) });
+      return;
+    }
     if (act === "aok" || act === "ano") {
       const done = accSet_(id, act === "aok" ? "ok" : "blocked");
       api_("answerCallbackQuery", { callback_query_id: c.id, text: done ? (act === "aok" ? "Доступ открыт" : "Заблокирован") : "Не найдено" });
