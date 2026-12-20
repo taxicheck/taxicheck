@@ -112,10 +112,10 @@ export const MUNICH = {
   band: [
     ["transit", T("S-Bahn S1 / S8", "S-Bahn S1 / S8", "S-Bahn S1 / S8"), 11.6, "≈ 11,60 €", "MVV", "https://www.mvv-muenchen.de/", "check"],
     ["transfer", T("World Transfer", "World Transfer", "World Transfer"), 66, "66–72 €", "World Transfer", "https://world-transfer.com/en/airporttransfer-munich.html", "11.2026"],
-    ["app", T("Uber X, в среднем", "Uber X, im Schnitt", "Uber X, average"), 69, "≈ 69 €", "Uber", "https://www.uber.com/global/en/r/airports/muc/pickup/", "12.2026"],
-    ["app", T("Uber Comfort, в среднем", "Uber Comfort, im Schnitt", "Uber Comfort, average"), 77, "≈ 77 €", "Uber", "https://www.uber.com/global/en/r/airports/muc/pickup/", "12.2026"],
+    ["app", T("Uber X, в среднем", "Uber X, im Schnitt", "Uber X, average"), 66, "≈ 66 €", "Uber", "https://www.uber.com/global/en/r/airports/muc/pickup/", "12.2026"],
+    ["app", T("Uber Comfort, в среднем", "Uber Comfort, im Schnitt", "Uber Comfort, average"), 82, "≈ 82 €", "Uber", "https://www.uber.com/global/en/r/airports/muc/pickup/", "12.2026"],
+    ["transfer", T("Welcome Pickups", "Welcome Pickups", "Welcome Pickups"), 90, "90 €", "Welcome Pickups", "https://www.welcomepickups.com/ru/?p=61596", "12.2026"],
     ["taxi", T("Такси: стоянка или приложение такси", "Taxi: Taxistand oder Taxi-App", "Taxi: rank or taxi app"), 96, "96 €", T("Тариф такси Мюнхена", "Taxitarif München", "Munich taxi tariff"), "", "01.07.2026"],
-    ["transfer", T("Welcome Pickups", "Welcome Pickups", "Welcome Pickups"), 100, "100 €", "Welcome Pickups", "https://www.welcomepickups.com/munich/airport-taxi/", "12.2026"],
     ["prem", T("Blacklane, бизнес-класс", "Blacklane, Business Class", "Blacklane, business class"), null, T("по запросу", "auf Anfrage", "on request"), "Blacklane", "https://www.blacklane.com/en/airport-transfer-munich", "11.2026"],
   ],
   events: [

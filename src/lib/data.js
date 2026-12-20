@@ -19,7 +19,7 @@ export const PLACES = {
 
 export const ROUTES = [
   { id: "air-hbf", big: 1, from: "air", to: "hbf", km: 40, fix: 96,
-    uber: { x: 69, comfort: 77, taxi: 98 }, welcome: { price: 100 }, wt: "66–72 €",
+    uber: { x: 66, comfort: 82, taxi: 98 }, welcome: { price: 90 }, wt: "66–72 €",
     name: { ru: "Я в аэропорту → в центр", de: "Ich bin am Flughafen → ins Zentrum", en: "I'm at the airport → city centre" },
     short: { ru: "Аэропорт → центр", de: "Flughafen → City", en: "Airport → centre" },
     sub: { ru: "до Hauptbahnhof · 40 км", de: "bis Hauptbahnhof · 40 km", en: "to Hauptbahnhof · 40 km" } },
@@ -79,8 +79,8 @@ export const LINKS = {
 };
 
 export const SOURCES = [
-  ["Uber: Munich Airport pickup (Durchschnittspreise, 1 Monat)", "https://www.uber.com/global/en/r/airports/muc/pickup/", "12.2026"],
-  ["Welcome Pickups: Munich Airport taxi", "https://www.welcomepickups.com/?p=19740", "12.2026"],
+  ["Uber: Munich Airport pickup (Durchschnittspreise, 1 Monat; Stand 20.12.2026)", "https://www.uber.com/global/en/r/airports/muc/pickup/", "12.2026"],
+  ["Welcome Pickups: Flughafen München → Zentrum (Limousine bis 3 Pers., Stand 20.12.2026)", "https://www.welcomepickups.com/ru/?p=61596", "12.2026"],
   ["World Transfer: Airport Transfer Munich", "https://world-transfer.com/en/airporttransfer-munich.html", "11.2026"],
   ["Blacklane: Munich airport transfer", "https://www.blacklane.com/en/airport-transfer-munich", "11.2026"],
   ["Uber Reserve in Deutschland (bis 90 Tage in München)", "https://www.uber.com/de/newsroom/uber-reserve-deutschland/", "04.2023"],
