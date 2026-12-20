@@ -110,15 +110,15 @@ export const COUNTRIES = [
     apps: { ru: "itTaxi (официальное приложение Рима) и FREE NOW вызывают обычные белые такси. Uber работает как машины с водителем (UberX, Black) и обычно дороже такси на 10–20%; фиксированная цена аэропорта на него не действует.", de: "itTaxi (offizielle App Roms) und FREE NOW rufen normale weiße Taxis. Uber fährt als Mietwagen mit Fahrer (UberX, Black), meist 10–20 % teurer als Taxi; der Flughafen-Festpreis gilt dort nicht.", en: "itTaxi (Rome's official app) and FREE NOW call regular white taxis. Uber runs as private hire (UberX, Black), usually 10–20% above taxis; the airport flat fare doesn't apply to it." },
     route: { ru: "Рим: аэропорт → центр (внутри Аврелиановых стен)", de: "Rom: Flughafen → Zentrum (innerhalb der Aurelianischen Mauer)", en: "Rome: airport → centre (inside the Aurelian Walls)" },
     options: [
-      ["taxi", { ru: "Фьюмичино (FCO), всё включено", de: "Fiumicino (FCO), alles inklusive", en: "Fiumicino (FCO), all-inclusive" }, "50 €"],
-      ["taxi", { ru: "Чампино (CIA), всё включено", de: "Ciampino (CIA), alles inklusive", en: "Ciampino (CIA), all-inclusive" }, "30 €"],
+      ["taxi", { ru: "Фьюмичино (FCO), всё включено", de: "Fiumicino (FCO), alles inklusive", en: "Fiumicino (FCO), all-inclusive" }, "55 €"],
+      ["taxi", { ru: "Чампино (CIA), всё включено", de: "Ciampino (CIA), alles inklusive", en: "Ciampino (CIA), all-inclusive" }, "40 €"],
     ],
     tips: {
       ru: ["Лицензированное такси Рима — белое с табличкой TAXI. Машины другого цвета — не официальные.", "В зале прилёта Фьюмичино неофициальные водители просят 80–120 €. Идите к стоянке у выхода.", "На фиксированной цене не должно быть счётчика и доплат за багаж, пассажиров или «туристический налог».", "Такси обязано принять карту от 5 €. Жалоба в Риме: 06-0609."],
       de: ["Lizenzierte Taxis in Rom sind weiß mit TAXI-Schild. Autos in anderer Farbe sind nicht offiziell.", "In der Ankunftshalle von Fiumicino verlangen inoffizielle Fahrer 80–120 €. Zum Taxistand am Ausgang gehen.", "Beim Festpreis darf kein Taxameter laufen und es gibt keine Zuschläge für Gepäck, Personen oder „Touristensteuer“.", "Taxis müssen ab 5 € Karte akzeptieren. Beschwerden in Rom: 06-0609."],
       en: ["Licensed Rome taxis are white with a TAXI sign. Cars of any other colour are not official.", "Unofficial drivers in Fiumicino arrivals ask 80–120 €. Go to the rank at the exit.", "On a flat fare there should be no meter and no extras for luggage, passengers or a 'tourist tax'.", "Taxis must accept cards from 5 €. Complaints in Rome: 06-0609."],
     },
-    src: [["Hootling: Rome taxi fares 2026", "https://www.hootling.com/blog/how-much-does-a-taxi-cost-in-rome", "10.2026"]],
+    src: [["Roma Servizi per la Mobilità: tariffe taxi (tariffe fisse aeroporti)", "https://romamobilita.it/muoversi-a-roma/taxi/", "12.2026"], ["Hootling: Rome taxi fares 2026", "https://www.hootling.com/blog/how-much-does-a-taxi-cost-in-rome", "10.2026"]],
   },
   {
     slug: "portugal", flag: "🇵🇹", name: { ru: "Португалия", de: "Portugal", en: "Portugal" }, hub: "Lisboa · LIS",

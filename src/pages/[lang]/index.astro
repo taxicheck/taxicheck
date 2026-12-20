@@ -132,7 +132,7 @@ const DATA = {
   // Зоны фикс-цен: точка считается «в зоне», если ближе radius км
   ZONES: [["air", PLACES.air.lat, PLACES.air.lng, 3], ["hbf", PLACES.hbf.lat, PLACES.hbf.lng, 0.6], ["messe", PLACES.messe.lat, PLACES.messe.lng, 1.2]],
   REPORTS: REPORTS_URL,
-  UBER: { x: UBER.x, comfort: UBER.comfort, taxi: UBER.taxi, xl: 104, premium: 127 }, WT: [66, 72], WELCOME: [100, 100],
+  UBER: { x: UBER.x, comfort: UBER.comfort, taxi: UBER.taxi, xl: 98, premium: 115 }, WT: [66, 72], WELCOME: [100, 100],
   LINK: { bolt: lang === "de" ? "https://bolt.eu/de-de/rides/" : "https://bolt.eu/en-de/rides/", freenow: LINKS.freenow, wt: LINKS.wt, welcome: LINKS.welcome, daytrip: LINKS.daytrip },
   TARIF: { base: TARIFF.base, tiers: TARIFF.tiers.map(([u, r]) => [u === Infinity ? 1e9 : u, r]), perMin: TARIFF.perMin },
   TXT: { ...T, seats: [T.seats(4), T.seats(6), T.seats(8)], count: T.count("{n}"), tips: undefined, title: undefined, desc: undefined },
@@ -251,7 +251,8 @@ const json = JSON.stringify(DATA).replace(/</g, "\\u003c");
       return "https://m.uber.com/ul/?action=setPickup&pickup[latitude]=" + f.lat + "&pickup[longitude]=" + f.lng + "&pickup[nickname]=" + nm(f) +
         "&dropoff[latitude]=" + t.lat + "&dropoff[longitude]=" + t.lng + "&dropoff[nickname]=" + nm(t);
     }
-    // Доли от тарифа такси (из средних Uber аэропорт → центр: X 70, Comfort 73, XL 104, Premium 127 при тарифе ~107 €)
+    // Доли от тарифа такси (из средних Uber аэропорт → центр: X 70, Comfort 73, XL 104, Premium 127 при тарифе ~107 €; 11.2026).
+    // Маршрут air-hbf: XL 98, Premium 115 — uber.com/global/en/r/airports/muc/pickup/, среднее за месяц, проверено 20.12.2026.
     const K = { std: 0.65, comfort: 0.68, xl: 0.97, premium: 1.18 };
 
     function options() {
