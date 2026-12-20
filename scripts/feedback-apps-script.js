@@ -392,6 +392,198 @@ function navSet_(id, st) {
   return true;
 }
 
+// ---- Navigator: общий журнал замеров, события и анализ факторов спроса.
+// Каждая запись из приложения сама получает факторы: день недели, час, месяц, сезон, праздники и школьные каникулы Баварии
+// (openholidaysapi.org), погоду в этот час (Open-Meteo, без ключа), события из листа «Navigator-события».
+// Анализ: лист «Navigator-анализ» с таблицами и графиками (функция navReport, раз в сутки — installNavReport).
+const NAV_TZ = "Europe/Berlin";
+const NAVLOG_HEAD = ["ID записи", "TG ID", "Водитель", "Дата", "Начало", "День недели", "Выходной", "Час", "Месяц", "Сезон",
+  "Праздник", "Канун праздника", "Школьные каникулы", "Точка", "Название точки", "Минут онлайн", "Предложений", "В MUC", "Принято", "Выполнено",
+  "Категория", "Доход €", "Заметка", "Способ", "Температура °C", "Осадки мм/ч", "Снег см/ч", "Ветер км/ч", "Погода", "Светло",
+  "События", "Прогноз предл./ч", "Факт предл./ч", "Статус", "Записано"];
+const NAVEV_HEAD = ["ID", "Дата", "С", "До", "Тип", "Точка или место", "Название", "Источник", "Добавил", "Создано", "Статус"];
+const NL = {}; NAVLOG_HEAD.forEach((h, i) => { NL[h] = i; });
+const navLogSh_ = () => sh_("Navigator-журнал", NAVLOG_HEAD);
+const navEvSh_ = () => sh_("Navigator-события", NAVEV_HEAD);
+const navYmd_ = (d) => Utilities.formatDate(d, NAV_TZ, "yyyy-MM-dd");
+const navStr_ = (v) => v instanceof Date ? navYmd_(v) : String(v == null ? "" : v).replace(/^'/, "");
+const navTime_ = (v) => v instanceof Date ? Utilities.formatDate(v, NAV_TZ, "HH:mm") : String(v == null ? "" : v).replace(/^'/, "");
+const NAV_WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+const NAV_SEASON = ["зима", "зима", "весна", "весна", "весна", "лето", "лето", "лето", "осень", "осень", "осень", "зима"];
+function navUser_(b) { const r = navCheck_(b); return r.status === "ok" ? r : null; }
+function navFetch_(url) {
+  try { const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; }
+  catch (e) { return null; }
+}
+function navHolidays_(year) {                     // праздники и школьные каникулы Баварии за год (хранятся в свойствах скрипта)
+  const key = "NAVHOL_" + year, saved = P.getProperty(key);
+  if (saved) return JSON.parse(saved);
+  const q = "countryIsoCode=DE&subdivisionCode=DE-BY&languageIsoCode=DE&validFrom=" + year + "-01-01&validTo=" + year + "-12-31";
+  const pub = navFetch_("https://openholidaysapi.org/PublicHolidays?" + q), sch = navFetch_("https://openholidaysapi.org/SchoolHolidays?" + q);
+  const name = (x) => ((x.name || []).find((n) => n.language === "DE") || (x.name || [])[0] || {}).text || "";
+  const out = { pub: {}, school: [] };
+  (pub || []).forEach((x) => {
+    const by = x.nationwide || (x.subdivisions || []).some((s) => String(s.code).indexOf("DE-BY") === 0);
+    if (by && !/Friedensfest/i.test(name(x))) out.pub[x.startDate] = name(x);
+  });
+  (sch || []).forEach((x) => out.school.push([x.startDate, x.endDate, name(x)]));
+  if (pub && sch) P.setProperty(key, JSON.stringify(out));
+  return out;
+}
+function navDay_(date) {                          // факторы дня
+  const d = new Date(date + "T12:00:00Z"), y = d.getUTCFullYear(), h = navHolidays_(y);
+  const next = navYmd_(new Date(d.getTime() + 86400000)), hn = next.slice(0, 4) === String(y) ? h : navHolidays_(y + 1);
+  const pub = h.pub[date] || "", wd = d.getUTCDay();
+  const school = (h.school.find((s) => date >= s[0] && date <= s[1]) || [])[2] || "";
+  const eve = hn.pub[next] ? "канун: " + hn.pub[next] : (/-12-24$|-12-31$/.test(date) ? "канун" : "");
+  return { wd: NAV_WD[wd], weekend: (wd === 0 || wd === 6 || pub) ? "да" : "нет", month: d.getUTCMonth() + 1, season: NAV_SEASON[d.getUTCMonth()], pub: pub, eve: eve, school: school };
+}
+const NAV_WMO = (c) => c == null || c === "" ? "" : c === 0 ? "ясно" : c <= 3 ? "облачно" : c <= 48 ? "туман" : c <= 57 ? "морось" : c <= 67 ? "дождь" : c <= 77 ? "снег" : c <= 82 ? "ливень" : c <= 86 ? "снегопад" : "гроза";
+function navWeather_(date) {                      // погода по часам в Мюнхене за день: {час: [темп, осадки, снег, ветер, код, светло]}
+  const key = "NAVW_" + date, saved = P.getProperty(key), cache = CacheService.getScriptCache();
+  if (saved) return JSON.parse(saved);
+  const c = cache.get(key); if (c) return JSON.parse(c);
+  const old = (Date.now() - new Date(date + "T00:00:00Z").getTime()) / 86400000 > 80;
+  const url = "https://" + (old ? "archive-api.open-meteo.com/v1/archive" : "api.open-meteo.com/v1/forecast") +
+    "?latitude=48.14&longitude=11.58&timezone=Europe%2FBerlin&start_date=" + date + "&end_date=" + date +
+    "&hourly=temperature_2m,precipitation,snowfall,wind_speed_10m,weather_code,is_day";
+  const j = navFetch_(url); if (!j || !j.hourly) return {};
+  const H = j.hourly, out = {};
+  (H.time || []).forEach((t, i) => { out[Number(t.slice(11, 13))] = [H.temperature_2m[i], H.precipitation[i], H.snowfall[i], H.wind_speed_10m[i], H.weather_code[i], H.is_day[i]]; });
+  if (date < navYmd_(new Date(Date.now() - 86400000))) P.setProperty(key, JSON.stringify(out));   // прошедший день — навсегда
+  else cache.put(key, JSON.stringify(out), 3 * 3600);
+  return out;
+}
+function navEvents_() {
+  return rows_(navEvSh_()).map((r) => ({ id: String(r[0]), date: navStr_(r[1]), from: navTime_(r[2]), to: navTime_(r[3]), type: String(r[4]), place: String(r[5]), name: String(r[6]), src: String(r[7]), by: String(r[8]), st: String(r[10] || "") }))
+    .filter((e) => e.st !== "удалено" && /^\d{4}-\d\d-\d\d$/.test(e.date));
+}
+const navMin_ = (t) => /^\d\d:\d\d$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null;
+function navEventsFor_(evs, date, time, minutes, point) {   // события, которые совпали с замером (вокруг конца события спрос выше: +2 ч)
+  const a = navMin_(time), b = a + Number(minutes || 0);
+  return evs.filter((e) => {
+    if (e.date !== date) return false;
+    if (/^ABC-\d+$/.test(e.place) && e.place !== point) return false;
+    const f = navMin_(e.from); if (f === null || a === null) return true;
+    const t = navMin_(e.to); const s = f - 60, en = (t === null ? f + 180 : t) + 120;
+    return a < en && b > s;
+  }).map((e) => e.type + ": " + e.name);
+}
+const navInt_ = (v, max) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= max ? n : null; };
+function navLog_(b) {
+  const u = navUser_(b); if (!u) return { ok: false, status: "auth" };
+  const rows = Array.isArray(b.rows) ? b.rows.slice(0, 200) : [];
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const s = navLogSh_(), have = new Set(rows_(s).map((r) => String(r[0]))), evs = navEvents_(), ids = [], add = [];
+    for (const x of rows) {
+      const id = String(x.id || "");
+      if (!/^[a-z0-9]{6,24}$/.test(id)) continue;
+      if (have.has(id)) { ids.push(id); continue; }
+      const date = String(x.date || ""), time = String(x.time || ""), point = String(x.point || "");
+      const min = navInt_(x.minutes, 1440), off = navInt_(x.offers, 1000), air = navInt_(x.airport, 1000), acc = navInt_(x.accepted, 1000), done = navInt_(x.completed, 1000);
+      if (!/^\d{4}-\d\d-\d\d$/.test(date) || !/^\d\d:\d\d$/.test(time) || !/^ABC-\d+$/.test(point) || !min || off === null || air === null || acc === null || done === null || air > off || acc > Math.max(off, 1) || done > acc) continue;
+      const day = navDay_(date), h = Number(time.slice(0, 2)), w = navWeather_(date)[h] || [];
+      const rev = x.revenue === "" || x.revenue == null ? "" : Math.max(0, Number(String(x.revenue).replace(",", "."))) || "";
+      const fc = x.forecast === "" || x.forecast == null || isNaN(Number(x.forecast)) ? "" : Math.round(Number(x.forecast) * 100) / 100;
+      add.push([id, "'" + u.id, clean_(u.name, 60), "'" + date, "'" + time, day.wd, day.weekend, h, day.month, day.season,
+        day.pub, day.eve, day.school, point, clean_(x.pointName, 80), min, off, air, acc, done,
+        clean_(x.category, 30), rev, clean_(x.note, 400), x.method === "timer" ? "секундомер" : "форма",
+        w[0] == null ? "" : w[0], w[1] == null ? "" : w[1], w[2] == null ? "" : w[2], w[3] == null ? "" : w[3], NAV_WMO(w[4]), w[5] == null ? "" : (w[5] ? "да" : "нет"),
+        navEventsFor_(evs, date, time, min, point).join("; "), fc, Math.round(off * 6000 / min) / 100, "ok", new Date()]);
+      have.add(id); ids.push(id);
+    }
+    if (add.length) s.getRange(s.getLastRow() + 1, 1, add.length, NAVLOG_HEAD.length).setValues(add);
+    return { ok: true, ids: ids };
+  } finally { lock.releaseLock(); }
+}
+function navDel_(b) {
+  const u = navUser_(b); if (!u) return { ok: false, status: "auth" };
+  const s = navLogSh_(), r = rows_(s), id = String(b.id || "");
+  for (let i = 0; i < r.length; i++) if (String(r[i][0]) === id && navStr_(r[i][1]) === String(u.id)) { s.getRange(i + 2, NL["Статус"] + 1).setValue("удалено"); return { ok: true }; }
+  return { ok: true };
+}
+const NAV_EVTYPES = ["Футбол", "Концерт", "Выставка / конференция", "Фестиваль / Октоберфест / рынок", "Забастовка / сбой S-Bahn, MVV", "Закрытие Stammstrecke / дорог", "Вылеты MUC", "Прилёты MUC", "Поезда", "Погода / каникулы", "Другое"];
+function navEvent_(b) {
+  const u = navUser_(b); if (!u) return { ok: false, status: "auth" };
+  const e = b.event || {}, date = String(e.date || ""), from = String(e.from || ""), to = String(e.to || "");
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || (from && !/^\d\d:\d\d$/.test(from)) || (to && !/^\d\d:\d\d$/.test(to)) || !clean_(e.name, 200)) return { ok: false };
+  const id = Utilities.getUuid().slice(0, 8);
+  navEvSh_().appendRow([id, "'" + date, from ? "'" + from : "", to ? "'" + to : "", NAV_EVTYPES.indexOf(e.type) >= 0 ? e.type : "Другое",
+    clean_(e.place, 80), clean_(e.name, 200), clean_(e.source, 250), clean_(u.name, 60), new Date(), "ok"]);
+  return { ok: true, id: id };
+}
+function navEventList_(b) {
+  if (!navUser_(b)) return { ok: false, status: "auth" };
+  const from = navYmd_(new Date(Date.now() - 14 * 86400000));
+  return { ok: true, events: navEvents_().filter((e) => e.date >= from).sort((a, c) => (a.date + a.from).localeCompare(c.date + c.from)).slice(0, 200), types: NAV_EVTYPES };
+}
+// Анализ: для каждого фактора — часы наблюдений, предложений в час, MUC в час. Одинаковый расчёт для приложения и листа «Navigator-анализ».
+function navAnalyse_() {
+  const evs = navEvents_(), G = {}, base = {}, acc = { n: 0, min: 0, err: 0, fc: 0, act: 0 }, drivers = {};
+  let tot = { min: 0, offers: 0, airport: 0, n: 0 };
+  const put = (g, k, r) => { const m = (G[g] = G[g] || {}); const t = (m[k] = m[k] || { min: 0, offers: 0, airport: 0, n: 0 }); t.min += r.min; t.offers += r.off; t.airport += r.air; t.n++; };
+  for (const x of rows_(navLogSh_())) {
+    if (String(x[NL["Статус"]]) === "удалено") continue;
+    const date = navStr_(x[NL["Дата"]]), time = navTime_(x[NL["Начало"]]), point = String(x[NL["Точка"]]);
+    const r = { min: Number(x[NL["Минут онлайн"]]) || 0, off: Number(x[NL["Предложений"]]) || 0, air: Number(x[NL["В MUC"]]) || 0 };
+    if (!r.min) continue;
+    const h = Number(x[NL["Час"]]), we = String(x[NL["Выходной"]]) === "да";
+    const pr = x[NL["Осадки мм/ч"]], sn = Number(x[NL["Снег см/ч"]]) || 0, tc = x[NL["Температура °C"]];
+    const weather = pr === "" ? "нет данных" : sn > 0 ? "снег" : Number(pr) >= 0.2 ? "дождь" : "сухо";
+    const temp = tc === "" ? "нет данных" : tc < 0 ? "ниже 0°" : tc < 10 ? "0–10°" : tc < 20 ? "10–20°" : "20° и выше";
+    const hol = x[NL["Праздник"]] ? "праздник" : x[NL["Канун праздника"]] ? "канун праздника" : x[NL["Школьные каникулы"]] ? "школьные каникулы" : "обычный день";
+    const ev = navEventsFor_(evs, date, time, r.min, point).length ? "есть событие" : "нет событий";
+    const fri = (String(x[NL["День недели"]]) === "пт" || String(x[NL["День недели"]]) === "сб") && (h >= 21 || h < 4);
+    put("Час суток", String(h).padStart(2, "0") + ":00", r); put("Будни / выходные", we ? "выходные и праздники" : "будни", r);
+    put("День недели", String(x[NL["День недели"]]), r); put("Точка", point, r); put("Погода", weather, r); put("Температура", temp, r);
+    put("Праздники и каникулы", hol, r); put("События", ev, r); put("Сезон", String(x[NL["Сезон"]]), r); put("Месяц", String(x[NL["Месяц"]]).padStart(2, "0"), r);
+    put("Светло / темно", x[NL["Светло"]] === "" ? "нет данных" : x[NL["Светло"]] === "да" ? "светло" : "темно", r);
+    put("Ночь пт/сб", fri ? "ночь пт/сб 21–04" : "остальное время", r);
+    const bk = point + "|" + (we ? 1 : 0) + "|" + h, bt = (base[bk] = base[bk] || { min: 0, offers: 0, airport: 0 });
+    bt.min += r.min; bt.offers += r.off; bt.airport += r.air;
+    tot.min += r.min; tot.offers += r.off; tot.airport += r.air; tot.n++; drivers[String(x[NL["TG ID"]])] = 1;
+    const fc = x[NL["Прогноз предл./ч"]];
+    if (fc !== "" && fc != null && r.min >= 10) { /* замеры короче 10 мин в проверку точности не берём */ const act = r.off * 60 / r.min; acc.n++; acc.min += r.min; acc.err += Math.abs(Number(fc) - act) * r.min; acc.fc += Number(fc) * r.min; acc.act += act * r.min; }
+  }
+  const today = navYmd_(new Date()), day = navDay_(today);
+  return { ok: true, total: tot, drivers: Object.keys(drivers).length, groups: G, base: base,
+    accuracy: acc.min ? { n: acc.n, hours: acc.min / 60, mae: acc.err / acc.min, fc: acc.fc / acc.min, act: acc.act / acc.min } : null,
+    today: { date: today, pub: day.pub, eve: day.eve, school: day.school, weekend: day.weekend, events: navEvents_().filter((e) => e.date === today) }, at: new Date().toISOString() };
+}
+function navStats_(b) { if (!navUser_(b)) return { ok: false, status: "auth" }; return navAnalyse_(); }
+// Лист «Navigator-анализ»: таблицы по каждому фактору + графики. Запуск вручную или раз в сутки (installNavReport).
+function navReport() {
+  const a = navAnalyse_(), ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let s = ss.getSheetByName("Navigator-анализ"); if (!s) s = ss.insertSheet("Navigator-анализ");
+  s.getCharts().forEach((c) => s.removeChart(c)); s.clear();
+  const t = a.total;
+  s.getRange(1, 1, 4, 1).setValues([["Navigator — анализ спроса. Обновлено: " + Utilities.formatDate(new Date(), NAV_TZ, "dd.MM.yyyy HH:mm")],
+    ["Всего: " + Math.round(t.min / 6) / 10 + " ч наблюдений, " + t.n + " записей, водителей: " + a.drivers + ". Факторы с наблюдениями меньше 3 ч — мало данных, вывод не делать."],
+    ["Предложений в час = все предложения / часы онлайн на точке, включая нулевые замеры. Среднее по всем: " + (t.min ? Math.round(t.offers * 6000 / t.min) / 100 : "—") + "."],
+    [a.accuracy ? "Точность прогноза: прогноз " + a.accuracy.fc.toFixed(2) + " / факт " + a.accuracy.act.toFixed(2) + " предл./ч, средняя ошибка " + a.accuracy.mae.toFixed(2) + " (" + a.accuracy.n + " замеров)." : "Точность прогноза: замеров с прогнозом пока нет."]]);
+  s.getRange(1, 1).setFontWeight("bold");
+  let row = 6, col = 1;
+  const order = ["Час суток", "Будни / выходные", "День недели", "Точка", "Погода", "Температура", "Праздники и каникулы", "События", "Ночь пт/сб", "Светло / темно", "Сезон", "Месяц"];
+  const wdo = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
+  for (const g of order) {
+    const m = a.groups[g] || {}; let keys = Object.keys(m);
+    keys.sort(g === "День недели" ? (x, y) => wdo.indexOf(x) - wdo.indexOf(y) : (x, y) => x.localeCompare(y, "ru"));
+    const vals = [[g, "Предложений/ч", "MUC/ч", "Часов", "Записей"]].concat(keys.map((k) => [k, Math.round(m[k].offers * 6000 / m[k].min) / 100, Math.round(m[k].airport * 6000 / m[k].min) / 100, Math.round(m[k].min / 6) / 10, m[k].n]));
+    if (vals.length === 1) vals.push(["нет данных", 0, 0, 0, 0]);
+    s.getRange(row, col, vals.length, 5).setValues(vals); s.getRange(row, col, 1, 5).setFontWeight("bold").setBackground("#e8f0e3");
+    s.insertChart(s.newChart().setChartType(Charts.ChartType.COLUMN).addRange(s.getRange(row, col, vals.length, 3)).setNumHeaders(1)
+      .setPosition(row, col + 6, 0, 0).setOption("title", g + ": предложений и MUC в час").setOption("legend", { position: "bottom" }).setOption("height", 260).setOption("width", 560).build());
+    row += Math.max(vals.length, 13) + 2;
+  }
+  s.setColumnWidth(1, 190);
+}
+function installNavReport() {                     // один раз запустить в редакторе: анализ обновляется каждый день около 05:00
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "navReport").forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("navReport").timeBased().everyDays(1).atHour(5).inTimezone(NAV_TZ).create();
+  navReport();
+}
+
 function doGet(e) {
   if (e && e.parameter && e.parameter.access) { const f = accFind_(e.parameter.access); return out_({ status: String(e.parameter.access) === String(P.getProperty("OWNER_CHAT_ID")) ? "ok" : f ? f.status : "none" }); }
   const scope = e && e.parameter && e.parameter.scope, s = sheet_(), n = s.getLastRow();
@@ -414,6 +606,11 @@ function doPost(e) {
   if (b.type === "nav_check") return out_(navCheck_(b));
   if (b.type === "nav_start") return out_(navStart_(b));
   if (b.type === "nav_poll") return out_(navPoll_(b));
+  if (b.type === "nav_log") return out_(navLog_(b));
+  if (b.type === "nav_del") return out_(navDel_(b));
+  if (b.type === "nav_event") return out_(navEvent_(b));
+  if (b.type === "nav_events") return out_(navEventList_(b));
+  if (b.type === "nav_stats") return out_(navStats_(b));
   if (b.type === "report") return out_(report_(b));
   if (b.type === "fleet_list") return out_(fleetList_(b));
   if (b.type === "fleet_uber") return out_(fleetUber_(b));
