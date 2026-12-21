@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navigator — зоны ABC (черновик)</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+:root{--bg:#101c1a;--panel:#1b2c28;--ink:#f4f7f5;--muted:#b3c6be;--accent:#b5ed83;--line:#3a5149}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
+header{padding:14px 16px 8px}
+h1{font-size:22px;margin:0 0 4px}
+p{margin:4px 0}
+.muted{color:var(--muted);font-size:14px}
+#map{height:62vh;min-height:360px;width:100%}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:8px 16px}
+.bar label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+main{padding:8px 16px 40px;max-width:900px}
+.z{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.z h3{margin:0 0 4px;font-size:17px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
+a.btn{display:inline-block;background:var(--accent);color:#152519;font-weight:700;border-radius:10px;padding:8px 12px;text-decoration:none;margin-top:6px}
+.leaflet-popup-content{font:14px/1.4 system-ui,sans-serif}
+</style>
+</head>
+<body>
+<header>
+<h1>Зоны ABC — черновик для обсуждения</h1>
+<p class="muted">Каждая цветная область — «своя территория» точки: всё, что ближе к ней, чем к соседней. Границы касаются, не накрывают друг друга. Пунктирный круг — примерный охват подачи 10–12 минут (≈3,5 км по прямой). Координаты точек примерные — место остановки проверить на месте.</p>
+</header>
+<div class="bar">
+<label><input type="checkbox" id="showReach" checked> Охват 10–12 мин</label>
+<label><input type="checkbox" id="showOld" checked> Старые 17 точек</label>
+<label><input type="checkbox" id="showEvents" checked> Точки по событиям</label>
+</div>
+<div id="map"></div>
+<main id="list"></main>
+
+<script src="leaflet.js"></script>
+<script src="d3-delaunay.min.js"></script>
+<script>
+{
+// Зоны: якорь — перекрёсток с несколькими выездами (проверить на месте, можно ли законно встать)
+const Z = [
+  {id:"Z1", name:"Центр-Запад · Hauptbahnhof Süd", at:[48.1397,11.5560], spot:"Bayerstraße у перекрёстка с Paul-Heyse-Straße: выезды на восток (Stachus), запад (Westend), север и юг по Paul-Heyse", covers:"ABC-01, 04, 05, 06", c:"#e6261f"},
+  {id:"Z2", name:"Центр-Восток · Altstadt Nord", at:[48.1443,11.5797], spot:"Ludwigstraße / Von-der-Tann-Straße: выезды на север (Ludwigstraße → A9), запад и восток по кольцу Altstadtring", covers:"ABC-02, 03, 07, 08, 09", c:"#0a5cff"},
+  {id:"Z3", name:"Север · Schwabing / Nordfriedhof", at:[48.1735,11.5925], spot:"Ungererstraße у Mittlerer Ring (Nordfriedhof): прямой выезд на A9 к аэропорту, кольцо в обе стороны", covers:"ABC-11", c:"#ffb400"},
+  {id:"Z4", name:"Восток · Bogenhausen / Arabellapark", at:[48.1556,11.6123], spot:"Effnerplatz (Mittlerer Ring): выезды на Arabellapark, к A94/A99 и в центр по Prinzregentenstraße", covers:"ABC-12", c:"#00a05a"},
+  {id:"Z5", name:"Восток-Юг · Ostbahnhof / Haidhausen", at:[48.1290,11.6008], spot:"Orleansplatz / Rosenheimer Straße: вокзал Ost, выезды на A94 и в центр", covers:"ABC-13", c:"#8e44ad"},
+  {id:"Z6", name:"Юг · Sendling / Harras", at:[48.1175,11.5372], spot:"Harras (Plinganserstraße / Albert-Roßhaupter-Straße): выезды на юг (A95), Mittlerer Ring", covers:"новая зона", c:"#d35400"},
+  {id:"Z7", name:"Запад · Arnulfpark / Donnersbergerbrücke", at:[48.1427,11.5368], spot:"Donnersbergerbrücke (Mittlerer Ring / Arnulfstraße): кольцо в обе стороны, к центру и на запад", covers:"ABC-10", c:"#16a085"},
+  {id:"Z8", name:"Дальний запад · Pasing", at:[48.1497,11.4616], spot:"Pasing Bahnhof, Nordseite (Pasinger Bahnhofsplatz): поезда дальнего следования, выезд на A96/A8", covers:"ABC-17", c:"#7f8c8d"},
+];
+const EV = [
+  {name:"Messe München (в дни выставок)", at:[48.1360,11.6970], covers:"ABC-14"},
+  {name:"Allianz Arena (в дни матчей)", at:[48.2188,11.6247], covers:"ABC-15"},
+  {name:"Olympiapark (концерты, спорт)", at:[48.1755,11.5518], covers:"ABC-16"},
+];
+const OLD = [
+  ["ABC-01",48.1398,11.5598],["ABC-02",48.1414,11.5752],["ABC-03",48.1355,11.5822],["ABC-04",48.1390,11.5660],
+  ["ABC-05",48.1394,11.5577],["ABC-06",48.1430,11.5660],["ABC-07",48.1405,11.5735],["ABC-08",48.1424,11.5774],
+  ["ABC-09",48.1395,11.5820],["ABC-10",48.1440,11.5450],["ABC-11",48.1620,11.5865],["ABC-12",48.1520,11.6150],
+  ["ABC-13",48.1275,11.6045],["ABC-14",48.1360,11.6970],["ABC-15",48.2188,11.6247],["ABC-16",48.1755,11.5518],["ABC-17",48.1497,11.4616]
+];
+const route = (ll) => "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + ll[0] + "," + ll[1];
+
+const map = L.map("map", {zoomControl:true}).setView([48.145, 11.575], 12);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:18, attribution:"© OpenStreetMap"}).addTo(map);
+
+// Своя территория: ячейки Вороного по якорям, обрезанные по прямоугольнику города
+const B = [48.06, 11.36, 48.25, 11.73];                       // юг, запад, север, восток
+const kx = Math.cos(48.14 * Math.PI / 180);                   // долгота сжимается — считаем в «плоских» единицах
+const pts = Z.map(z => [z.at[1] * kx, z.at[0]]);
+const del = d3.Delaunay.from(pts);
+const vor = del.voronoi([B[1] * kx, B[0], B[3] * kx, B[2]]);
+const cells = L.layerGroup().addTo(map), reach = L.layerGroup().addTo(map), oldL = L.layerGroup().addTo(map), evL = L.layerGroup().addTo(map);
+Z.forEach((z, i) => {
+  const poly = vor.cellPolygon(i).map(p => [p[1], p[0] / kx]);
+  L.polygon(poly, {color:z.c, weight:2, fillColor:z.c, fillOpacity:.16}).addTo(cells);
+  L.circle(z.at, {radius:3500, color:z.c, weight:1, dashArray:"6 6", fill:false}).addTo(reach);
+  L.circleMarker(z.at, {radius:9, color:"#fff", weight:2, fillColor:z.c, fillOpacity:1}).addTo(cells)
+   .bindPopup("<b>" + z.id + " · " + z.name + "</b><br>" + z.spot + "<br><small>Вместо: " + z.covers + "</small><br><a href='" + route(z.at) + "' target='_blank' rel='noopener'>🧭 Маршрут</a>");
+});
+OLD.forEach(o => L.circleMarker([o[1], o[2]], {radius:4, color:"#222", weight:1, fillColor:"#fff", fillOpacity:.9}).bindTooltip(o[0]).addTo(oldL));
+EV.forEach(e => L.circleMarker(e.at, {radius:7, color:"#fff", weight:2, fillColor:"#111", fillOpacity:1}).addTo(evL)
+  .bindPopup("<b>" + e.name + "</b><br><small>Вместо: " + e.covers + "</small><br><a href='" + route(e.at) + "' target='_blank' rel='noopener'>🧭 Маршрут</a>"));
+
+const tog = (id, layer) => document.getElementById(id).addEventListener("change", ev => ev.target.checked ? layer.addTo(map) : map.removeLayer(layer));
+tog("showReach", reach); tog("showOld", oldL); tog("showEvents", evL);
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("list").innerHTML =
+  "<h2>8 постоянных зон</h2>" + Z.map(z => '<div class="z"><h3><span class="dot" style="background:' + z.c + '"></span>' + esc(z.id + " · " + z.name) + '</h3><p>' + esc(z.spot) + '</p><p class="muted">Вместо: ' + esc(z.covers) + '</p><a class="btn" href="' + route(z.at) + '" target="_blank" rel="noopener">🧭 Маршрут</a></div>').join("") +
+  "<h2>По событиям (не каждый день)</h2>" + EV.map(e => '<div class="z"><h3>' + esc(e.name) + '</h3><p class="muted">Вместо: ' + esc(e.covers) + '</p><a class="btn" href="' + route(e.at) + '" target="_blank" rel="noopener">🧭 Маршрут</a></div>').join("") +
+  '<p class="muted">Черновик 21.12.2026. Точки и перекрёстки выбраны по карте, без проверки на месте: правила остановки, разворотов и Halteverbot проверить. Охват 10–12 минут — грубая оценка по прямой, не реальный маршрут с пробками.</p>';
+}
+</script>
+</body>
+</html>
