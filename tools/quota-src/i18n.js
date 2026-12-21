@@ -6,6 +6,9 @@ export const RTL = ["ar"];
 
 export const T = {
   ru: {
+    uwin: "Окно Uber (200 до {c}, с {f}): {d} из 200 = {p}",
+    uwin_need: "Окно Uber: впишите «Выполнено к среде 17:00» и прошлые недели в «Ещё».",
+    wed_label: "Выполнено к среде 17:00 (для окна Uber)",
     total_line: "Общая квота: {p}",
     total_skip: "Можно ещё не выполнить {n} — общая останется выше 50 %.",
     total_need: "Выполните подряд без отмен {n} — и общая будет выше 50 %.",
@@ -114,6 +117,9 @@ export const T = {
     err_nobot: "Чат с ботом Octopy не найден в этом аккаунте Telegram.",
   },
   de: {
+    uwin: "Uber-Fenster (200 bis {c}, ab {f}): {d} von 200 = {p}",
+    uwin_need: "Uber-Fenster: trag „Durchgeführt bis Mittwoch 17 Uhr“ und die Vorwochen unter „Mehr“ ein.",
+    wed_label: "Durchgeführt bis Mittwoch 17 Uhr (für Uber-Fenster)",
     total_line: "Gesamtquote: {p}",
     total_skip: "Du kannst noch {n} auslassen – gesamt bleibt über 50 %.",
     total_need: "Führe {n} am Stück ohne Storno durch – dann ist gesamt über 50 %.",
@@ -222,6 +228,9 @@ export const T = {
     err_nobot: "Kein Chat mit dem Octopy-Bot in diesem Telegram-Konto gefunden.",
   },
   en: {
+    uwin: "Uber window (200 up to {c}, from {f}): {d} of 200 = {p}",
+    uwin_need: "Uber window (200 up to Wed 5 pm): enter past weeks under “More”.",
+    wed_label: "Completed by Wednesday 5 pm (for Uber window)",
     total_line: "Overall rate: {p}",
     total_skip: "You can still miss {n} – overall stays above 50 %.",
     total_need: "Complete {n} in a row without cancelling – then overall is above 50 %.",

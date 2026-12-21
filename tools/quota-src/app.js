@@ -6,6 +6,7 @@ const API_ID = 38382964;
 const API_HASH = "__API_HASH__";
 // Seiten /q/niko-… (u. ä.) lesen den REBUPRO-Bot statt Octopy – gleiche Regel: jede Nachricht = ein angenommener Auftrag
 const REBU = /\/q\/(niko|rebu)-/.test(location.pathname);
+const KIRI = /\/q\/kirill-/.test(location.pathname);   // Uber-Fenster nur Inhaber + Kirill (Salam unberührt)
 const BOT = REBU ? "REBUPROBOT" : "octopy_de_bot";
 const BOT_NAME = REBU ? "REBUPRO" : "Octopy";
 const ACCESS_URL = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
@@ -213,6 +214,58 @@ async function countWeeks(n) {
   weeks.forEach((w) => { w.complete = sawOlder || minD < w.since.getTime(); });
   return weeks;
 }
+
+// ---------- Uber-Fenster: letzte 200 angenommene bis Mittwoch 17:00 (nur Inhaber + Kirill) ----------
+function lastWed17(now = new Date()) {
+  const ws = weekStart(now), w = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 2, 17, 0, 0, 0);
+  return w <= now ? w : new Date(w.getFullYear(), w.getMonth(), w.getDate() - 7, 17, 0, 0, 0);
+}
+const wed17Of = (since) => new Date(since.getFullYear(), since.getMonth(), since.getDate() + 2, 17, 0, 0, 0);
+let uberWin = null;
+async function countUberWin() {
+  const cut = lastWed17(), entity = await client.getEntity(BOT), all = [];
+  let pre = 0, stop = null, older = false;
+  for await (const m of client.iterMessages(entity, { limit: 8000 })) {
+    const d = new Date(m.date * 1000);
+    if (stop && d < stop) { older = true; break; }   // Woche des 200. Auftrags vollständig gezählt
+    if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
+    all.push(d);
+    if (d < cut && ++pre === 200) stop = weekStart(d);
+  }
+  return { cut, all, times: all.filter((d) => d < cut), older };   // neueste zuerst
+}
+// durchgeführt im Fenster: volle Wochen exakt, angeschnittene Wochen anteilig nach angenommenen (dann „≈“)
+function uberWinCalc(w) {
+  if (!w || w.times.length < 200) return null;
+  const win = w.times.slice(0, 200), from = win[199];
+  const dv = (since, suf = "") => { const v = LS.get(weekKey(since) + suf); return v === null || v === "" ? null : Number(v); };
+  const weeks = new Map();
+  for (const d of w.all) { const s = weekStart(d), k = s.getTime(); if (!weeks.has(k)) weeks.set(k, { since: s, all: [], inWin: 0 }); weeks.get(k).all.push(d); }
+  win.forEach((d) => weeks.get(weekStart(d).getTime()).inWin++);
+  let done = 0, approx = false;
+  for (const wk of weeks.values()) {
+    if (!wk.inWin) continue;
+    const wed = wed17Of(wk.since), tot = dv(wk.since), wedD = dv(wk.since, "_w");
+    const inWin = (d) => d >= from && d < w.cut;
+    const accAll = wk.all.length, accWed = wk.all.filter((d) => d < wed).length;
+    const winBefore = wk.all.filter((d) => inWin(d) && d < wed).length, winAfter = wk.all.filter((d) => inWin(d) && d >= wed).length;
+    const isCutWeek = wk.since.getTime() === weekStart(w.cut).getTime();
+    if (isCutWeek) {   // Woche mit dem Stichtag: nur bis Mi 17:00
+      if (wedD !== null && winBefore === accWed) { done += wedD; continue; }
+      if (wedD !== null && accWed) { done += wedD * winBefore / accWed; approx = true; continue; }
+      if (tot === null || !accAll) return { need: true };
+      done += tot * winBefore / accAll; approx = true; continue;   // (Octopy zählt die ganze Woche; anteilig)
+    }
+    if (tot === null) return { need: true };
+    if (wk.inWin === accAll && (w.older || from > wk.since)) { done += tot; continue; }
+    if (wedD !== null && accWed && accAll > accWed) {
+      done += (tot - wedD) * winAfter / (accAll - accWed) + wedD * winBefore / accWed; approx = !(winAfter === accAll - accWed && winBefore === 0) || approx;
+      if (winBefore) approx = true; continue;
+    }
+    done += tot * wk.inWin / accAll; approx = true;
+  }
+  return { done: Math.round(done), from, cut: w.cut, approx };
+}
 let histWeeks = [];
 let prevWeeks = null;             // 2 Vorwochen für die rollierende 14-Tage-Schätzung
 const UBER_K = 1;                // keine Korrektur: nur echte Zahlen (nach Zählung aller Octopy-Nachrichten weicht es ~1 Punkt ab; Gelb bis 53 % deckt das ab)
@@ -258,6 +311,7 @@ async function refresh() {
       if (isOwner) { const w4 = await countWeeks(4); prevWeeks = w4.slice(0, 2); w4.forEach(sendHist); }   // Inhaber: 4 Vorwochen gleich an den Server (für die Kalibrierung)
       else prevWeeks = await countWeeks(2);
     } catch (_) { prevWeeks = null; }
+    if (isOwner || KIRI) { try { uberWin = await countUberWin(); } catch (_) { uberWin = null; } }
     lastReport = { since, total, perDay, at: new Date() };
     renderReport(lastReport);
   } catch (e) {
@@ -287,6 +341,8 @@ function renderReport(r) {
   const saved = LS.get(wk);
   if (saved !== null && $("in-done").value === "") $("in-done").value = saved;
   { const ss = LS.get(wk + "_s"); if (ss !== null && $("in-start").value === "") $("in-start").value = ss; }
+  { const showW = (isOwner || KIRI) && new Date() >= wed17Of(r.since); $("wed-box").hidden = !showW;
+    if ($("in-wed").dataset.wk !== wk) { $("in-wed").value = LS.get(wk + "_w") || ""; $("in-wed").dataset.wk = wk; } }
   calc();
 }
 
@@ -383,6 +439,13 @@ function calc() {
   if (isOwner && w1 && w1.total > 0 && dv(w1) !== null && acc > 0) STATS.claude_2w_pct = r1(100 * (done + dv(w1)) / (acc + w1.total));
   if (isOwner && w1 && w1.total > 0 && dv(w1) !== null && !b2.hidden && acc > 0)
     b2.innerHTML += `<br><span class="small">${t("claude_2w", { p: pc(done + dv(w1), acc + w1.total), d: done + dv(w1), a: acc + w1.total })}</span>`;
+  if (isOwner || KIRI) {
+    const u = uberWinCalc(uberWin), fdt = new Intl.DateTimeFormat(lang, { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    let line = "";
+    if (u && u.need) line = t("uwin_need");
+    else if (u) { STATS.uber_win_pct = r1(u.done / 2); line = t("uwin", { c: fdt.format(u.cut), f: fdt.format(u.from), d: u.done, p: (u.approx ? "≈" : "") + pc(u.done, 200) }); }
+    if (line) { if (!b2.hidden) b2.innerHTML += `<br><span class="small">${line}</span>`; else info.unshift(line); }
+  }
   more.innerHTML = info.length ? `<span class="small">${t("info_head")}</span><br>` + info.join("<br>") : `<span class="small">${t("info_none")}</span>`;
 }
 
@@ -448,6 +511,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-back").onclick = () => { LS.del("tq_pending"); LS.del("tq_session"); location.reload(); };
   $("in-done").oninput = calc;
   $("in-start").oninput = calc;
+  $("in-wed").oninput = () => { if (lastReport) LS.set(weekKey(lastReport.since) + "_w", $("in-wed").value.trim()); calc(); };
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
   try {
     const pf = (new URLSearchParams(location.search).get("f") || (location.hash.match(/[#&]f=([^&]+)/) || [])[1] || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
