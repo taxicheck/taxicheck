@@ -48,7 +48,7 @@
     window.NAV_UID = r.id;
     $("gate").hidden = true; document.querySelector("main").hidden = false; document.querySelector("nav.nav").hidden = false;
     $("who").textContent = (r.name || "") + (r.admin ? " · админ" : "");
-    const s = document.createElement("script"); s.src = "app.js?v=4"; document.body.appendChild(s);
+    const s = document.createElement("script"); s.src = "app.js?v=5"; document.body.appendChild(s);
   }
   function result(r) {
     $("gateRetry").hidden = $("gateOut").hidden = true;
