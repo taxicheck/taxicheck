@@ -26,8 +26,8 @@ a.btn{display:inline-block;background:var(--accent);color:#152519;font-weight:70
 </head>
 <body>
 <header>
-<h1>Зоны ABC — черновик для обсуждения</h1>
-<p class="muted">Каждая цветная область — «своя территория» точки: всё, что ближе к ней, чем к соседней. Границы касаются, не накрывают друг друга. Пунктирный круг — примерный охват подачи 10–12 минут (≈3,5 км по прямой). Координаты точек примерные — место остановки проверить на месте.</p>
+<h1>Зоны ABC по скоплению гостиниц, офисов и вокзалов</h1>
+<p><b>Как выбраны:</b> по карте OpenStreetMap посчитаны все гостиницы (номера), офисы и ж/д станции Мюнхена. Компьютер поставил первую точку там, где в круге 10–12 мин больше всего спроса, потом вторую — где больше всего оставшегося, и так 8 раз. Эти 8 зон охватывают 88% спроса города (мой первый вариант — 69%).</p><p class="muted">Каждая цветная область — «своя территория» точки: всё, что ближе к ней, чем к соседней. Границы касаются, не накрывают друг друга. Пунктирный круг — примерный охват подачи 10–12 минут (≈3,5 км по прямой). Координаты точек примерные — место остановки проверить на месте.</p>
 </header>
 <div class="bar">
 <label><input type="checkbox" id="showReach" checked> Охват 10–12 мин</label>
@@ -43,14 +43,14 @@ a.btn{display:inline-block;background:var(--accent);color:#152519;font-weight:70
 {
 // Зоны: якорь — перекрёсток с несколькими выездами (проверить на месте, можно ли законно встать)
 const Z = [
-  {id:"Z1", name:"Центр-Запад · Hauptbahnhof Süd", at:[48.1397,11.5560], spot:"Bayerstraße у перекрёстка с Paul-Heyse-Straße: выезды на восток (Stachus), запад (Westend), север и юг по Paul-Heyse", covers:"ABC-01, 04, 05, 06", c:"#e6261f"},
-  {id:"Z2", name:"Центр-Восток · Altstadt Nord", at:[48.1443,11.5797], spot:"Ludwigstraße / Von-der-Tann-Straße: выезды на север (Ludwigstraße → A9), запад и восток по кольцу Altstadtring", covers:"ABC-02, 03, 07, 08, 09", c:"#0a5cff"},
-  {id:"Z3", name:"Север · Schwabing / Nordfriedhof", at:[48.1735,11.5925], spot:"Ungererstraße у Mittlerer Ring (Nordfriedhof): прямой выезд на A9 к аэропорту, кольцо в обе стороны", covers:"ABC-11", c:"#ffb400"},
-  {id:"Z4", name:"Восток · Bogenhausen / Arabellapark", at:[48.1556,11.6123], spot:"Effnerplatz (Mittlerer Ring): выезды на Arabellapark, к A94/A99 и в центр по Prinzregentenstraße", covers:"ABC-12", c:"#00a05a"},
-  {id:"Z5", name:"Восток-Юг · Ostbahnhof / Haidhausen", at:[48.1290,11.6008], spot:"Orleansplatz / Rosenheimer Straße: вокзал Ost, выезды на A94 и в центр", covers:"ABC-13", c:"#8e44ad"},
-  {id:"Z6", name:"Юг · Sendling / Harras", at:[48.1175,11.5372], spot:"Harras (Plinganserstraße / Albert-Roßhaupter-Straße): выезды на юг (A95), Mittlerer Ring", covers:"новая зона", c:"#d35400"},
-  {id:"Z7", name:"Запад · Arnulfpark / Donnersbergerbrücke", at:[48.1427,11.5368], spot:"Donnersbergerbrücke (Mittlerer Ring / Arnulfstraße): кольцо в обе стороны, к центру и на запад", covers:"ABC-10", c:"#16a085"},
-  {id:"Z8", name:"Дальний запад · Pasing", at:[48.1497,11.4616], spot:"Pasing Bahnhof, Nordseite (Pasinger Bahnhofsplatz): поезда дальнего следования, выезд на A96/A8", covers:"ABC-17", c:"#7f8c8d"},
+  {id:"Z1", name:"Центр (Altstadt + Hauptbahnhof)", at:[48.1375,11.5700], st:"274 гостиницы ≈17 650 номеров · 1 723 офиса · 50 станций · 45% спроса города", spot:"Одна зона на весь центр: Hbf, Stachus, Marienplatz, Odeonsplatz, Isartor — всё в 10–12 мин. Точку выбрать по выездам: Sendlinger-Tor-Platz или Bayerstraße/Hbf-Süd", covers:"ABC-01–09", c:"#e6261f"},
+  {id:"Z2", name:"Север-запад (Olympiazentrum / Petuelring)", at:[48.1834,11.5500], st:"45 гостиниц ≈3 640 номеров · 372 офиса · 20 станций · 10,5%", spot:"BMW, Olympiapark, Milbertshofen — выезд на Mittlerer Ring и A9", covers:"ABC-16 (+ BMW)", c:"#0a5cff"},
+  {id:"Z3", name:"Восток (Berg am Laim / Messe-Richtung)", at:[48.1294,11.6500], st:"51 гостиница ≈3 270 номеров · 273 офиса · 16 станций · 8,6%", spot:"между Ostbahnhof и Messe: Innsbrucker Ring / Kreillerstraße, выезд на A94 к аэропорту", covers:"ABC-13, 14", c:"#00a05a"},
+  {id:"Z4", name:"Юго-запад (Westpark / Laim)", at:[48.1186,11.5140], st:"42 гостиницы ≈2 960 номеров · 294 офиса · 17 станций · 8,5%", spot:"Westpark, Garmischer Straße / Mittlerer Ring, выезд на A95/A96", covers:"новая", c:"#ffb400"},
+  {id:"Z5", name:"Запад (Pasing)", at:[48.1402,11.4500], st:"36 гостиниц ≈1 990 номеров · 174 офиса · 5 станций · 4,8%", spot:"Pasing Bahnhof и Landsberger Straße, выезд на A96/A8", covers:"ABC-17", c:"#7f8c8d"},
+  {id:"Z6", name:"Юго-восток (Neuperlach)", at:[48.0835,11.6300], st:"21 гостиница ≈1 210 номеров · 249 офисов · 5 станций · 4,5%", spot:"Neuperlach Süd / PEP, офисы, выезд на A8 Salzburg", covers:"новая", c:"#8e44ad"},
+  {id:"Z7", name:"Север (Unterföhring, медиа-офисы)", at:[48.2212,11.6420], st:"31 гостиница ≈1 650 номеров · 105 офисов · 5 станций · 3,7%", spot:"Medienallee, близко к A9/A99 и аэропорту", covers:"ABC-15 рядом", c:"#16a085"},
+  {id:"Z8", name:"Северо-восток (Bogenhausen-Nord)", at:[48.1780,11.6140], st:"15 гостиниц ≈870 номеров · 82 офиса · 6 станций · 2,6%", spot:"Effnerplatz / Arabellapark-Nord, выезд на A99", covers:"ABC-12", c:"#d35400"},
 ];
 const EV = [
   {name:"Messe München (в дни выставок)", at:[48.1360,11.6970], covers:"ABC-14"},
@@ -65,7 +65,7 @@ const OLD = [
 ];
 const route = (ll) => "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + ll[0] + "," + ll[1];
 
-const map = L.map("map", {zoomControl:true}).setView([48.145, 11.575], 12);
+const map = L.map("map", {zoomControl:true}).fitBounds(Z.map(z => z.at), {padding:[30,30]});
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:18, attribution:"© OpenStreetMap"}).addTo(map);
 
 // Своя территория: ячейки Вороного по якорям, обрезанные по прямоугольнику города
@@ -80,7 +80,7 @@ Z.forEach((z, i) => {
   L.polygon(poly, {color:z.c, weight:2, fillColor:z.c, fillOpacity:.16}).addTo(cells);
   L.circle(z.at, {radius:3500, color:z.c, weight:1, dashArray:"6 6", fill:false}).addTo(reach);
   L.circleMarker(z.at, {radius:9, color:"#fff", weight:2, fillColor:z.c, fillOpacity:1}).addTo(cells)
-   .bindPopup("<b>" + z.id + " · " + z.name + "</b><br>" + z.spot + "<br><small>Вместо: " + z.covers + "</small><br><a href='" + route(z.at) + "' target='_blank' rel='noopener'>🧭 Маршрут</a>");
+   .bindPopup("<b>" + z.id + " · " + z.name + "</b><br>" + z.st + "<br>" + z.spot + "<br><small>Вместо: " + z.covers + "</small><br><a href='" + route(z.at) + "' target='_blank' rel='noopener'>🧭 Маршрут</a>");
 });
 OLD.forEach(o => L.circleMarker([o[1], o[2]], {radius:4, color:"#222", weight:1, fillColor:"#fff", fillOpacity:.9}).bindTooltip(o[0]).addTo(oldL));
 EV.forEach(e => L.circleMarker(e.at, {radius:7, color:"#fff", weight:2, fillColor:"#111", fillOpacity:1}).addTo(evL)
@@ -91,9 +91,9 @@ tog("showReach", reach); tog("showOld", oldL); tog("showEvents", evL);
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 document.getElementById("list").innerHTML =
-  "<h2>8 постоянных зон</h2>" + Z.map(z => '<div class="z"><h3><span class="dot" style="background:' + z.c + '"></span>' + esc(z.id + " · " + z.name) + '</h3><p>' + esc(z.spot) + '</p><p class="muted">Вместо: ' + esc(z.covers) + '</p><a class="btn" href="' + route(z.at) + '" target="_blank" rel="noopener">🧭 Маршрут</a></div>').join("") +
+  "<h2>8 постоянных зон</h2>" + Z.map(z => '<div class="z"><h3><span class="dot" style="background:' + z.c + '"></span>' + esc(z.id + " · " + z.name) + '</h3><p><b>' + esc(z.st) + '</b></p><p>' + esc(z.spot) + '</p><p class="muted">Вместо: ' + esc(z.covers) + '</p><a class="btn" href="' + route(z.at) + '" target="_blank" rel="noopener">🧭 Маршрут</a></div>').join("") +
   "<h2>По событиям (не каждый день)</h2>" + EV.map(e => '<div class="z"><h3>' + esc(e.name) + '</h3><p class="muted">Вместо: ' + esc(e.covers) + '</p><a class="btn" href="' + route(e.at) + '" target="_blank" rel="noopener">🧭 Маршрут</a></div>').join("") +
-  '<p class="muted">Черновик 21.12.2026. Точки и перекрёстки выбраны по карте, без проверки на месте: правила остановки, разворотов и Halteverbot проверить. Охват 10–12 минут — грубая оценка по прямой, не реальный маршрут с пробками.</p>';
+  '<p class="muted">Расчёт 21.12.2026 по данным OpenStreetMap: 4 767 объектов. Спрос = 50% номера гостиниц + 35% офисы + 15% станции (веса — гипотеза). Где у гостиницы в OSM нет числа номеров, взята оценка (отель 60, хостел 40, апартаменты 8). Airbnb, рестораны и реальные заказы Uber не учтены — их покажут наши замеры. Точки на карте — центр зоны, а не место стоянки: правила остановки, разворотов и Halteverbot проверить. Охват 10–12 минут — грубая оценка по прямой, не реальный маршрут с пробками.</p>';
 }
 </script>
 </body>
