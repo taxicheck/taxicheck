@@ -779,3 +779,26 @@ function webhookInfo() {
   const j = JSON.parse(api_("getWebhookInfo", {}).getContentText()).result;
   Logger.log("url ok: " + (j.url === WEBAPP_URL) + ", ждут: " + j.pending_update_count + ", ошибка: " + (j.last_error_message || "нет"));
 }
+
+// ---- Разовое отключение фирмы Салама (Q8DVAE) 22.12.2026 00:01, кроме Кирилла (5877227998). Вернуть: salamOn()
+const SALAM_ = { code: "Q8DVAE", owner: "8862920027", keep: "5877227998", ids: ["1126662379", "6369983362", "6376252047", "8765949234"] };
+function salamSet_(off) {
+  const fs = fleetsSh_(), f = fleet_(SALAM_.code); if (!f) return "нет фирмы";
+  const key = String(f.key).replace(/^OFF-/, "");
+  fs.getRange(f.row, 3).setValue(off ? "OFF-" + key : key);
+  fs.getRange(f.row, 4).setValue(off ? "" : SALAM_.owner);
+  const st = off ? "blocked" : "ok", ds = driversSh_(), dr = rows_(ds);
+  for (let i = 0; i < dr.length; i++) if (dr[i][1] === SALAM_.code && SALAM_.ids.indexOf(String(dr[i][0])) >= 0 && !(String(dr[i][0]) === "8765949234" && !off)) ds.getRange(i + 2, 5).setValue(st);
+  const as = accSheet_(), ar = rows_(as);
+  for (let i = 0; i < ar.length; i++) if (SALAM_.ids.indexOf(String(ar[i][0])) >= 0) as.getRange(i + 2, 6).setValue(st);
+  return "ok";
+}
+function salamOff() {
+  const r = salamSet_(true), owner = P.getProperty("OWNER_CHAT_ID");
+  if (owner) send_(owner, r === "ok" ? "⛔ Салам и его водители отключены (Кирилл работает). Вернуть — скажи Claude «верни Салама»." : "Отключение Салама не удалось: " + r);
+}
+function salamOn() { return salamSet_(false); }
+function installSalamOff() {
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "salamOff").forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("salamOff").timeBased().at(new Date("2026-12-21T23:01:00Z")).create();
+}
