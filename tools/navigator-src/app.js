@@ -4,6 +4,8 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Точки ABC — большие перекрёстки, откуда можно уйти в любую сторону (прямо, назад, налево, направо, разворот), рядом с отелями и конференц-центрами.
 // ABC-01 и ABC-02 проверены Игорем, остальные — «проверить на месте». Номера старых точек в тех же местах сохранены, чтобы замеры не потерялись.
+// Координаты центра перекрёстка (примерно, для GPS; проверить на месте)
+const POINT_LL={"ABC-01":[48.1393,11.5575],"ABC-02":[48.1414,11.5752],"ABC-03":[48.1355,11.5822],"ABC-04":[48.139,11.566],"ABC-08":[48.1424,11.5774],"ABC-09":[48.1392,11.5838],"ABC-10":[48.1425,11.5365],"ABC-11":[48.1715,11.5866],"ABC-12":[48.1556,11.6145],"ABC-14":[48.136,11.697],"ABC-18":[48.1408,11.568],"ABC-19":[48.134,11.567],"ABC-20":[48.1466,11.559],"ABC-21":[48.1878,11.597]};
 const base=[
 ["ABC-01","Hauptbahnhof Süd · Bayerstraße / Paul-Heyse-Straße","Bayerstraße & Paul-Heyse-Straße, München","Улицы: Bayerstraße на восток (Stachus) и на запад (Hackerbrücke); Paul-Heyse-Unterführung на север (Arnulfstraße) и на юг (Landwehrstraße); разворот — по словам Игоря, есть.\nОтели: Sofitel Bayerpost, Le Méridien, Maritim, Aloft и десятки отелей у вокзала.\nВ аэропорт: через Arnulfstraße / Hackerbrücke на Mittlerer Ring и A9 (проверить).","Проверена Игорем · аэропорт · XL",1],
 ["ABC-02","Kardinal-Döpfner-Straße · Wittelsbacherplatz","Kardinal-Döpfner-Straße, München","Проверенная точка. Рядом Odeonsplatz, Brienner Straße, Ludwigstraße.\nОтели: Bayerischer Hof, Rosewood, Mandarin Oriental, Kempinski — люкс и деловые гости.\nВ аэропорт: Ludwigstraße → Leopoldstraße → A9 (проверить).","Проверена Игорем · Premium · аэропорт",1],
@@ -19,7 +21,7 @@ const base=[
 ["ABC-19","Sendlinger-Tor-Platz","Sendlinger-Tor-Platz, München","Улицы: Sonnenstraße на север, Lindwurmstraße на юго-запад, Blumenstraße на восток, Nußbaumstraße, Sendlinger Straße.\nОтели: отели у Sendlinger Tor и Sonnenstraße.\nВ аэропорт: Sonnenstraße → кольцо на север (проверить).","Проверить на месте · город",0],
 ["ABC-20","Stiglmaierplatz","Stiglmaierplatz, München","Улицы: Dachauer Straße, Nymphenburger Straße, Brienner Straße, Seidlstraße (проверить).\nОтели и офисы вокруг; Löwenbräukeller — события.\nВ аэропорт: Dachauer Straße → Mittlerer Ring на север (проверить).","Проверить на месте · город",0],
 ["ABC-21","MOC Freimann","Lilienthalallee 40, München","Конференц-центр MOC: выставки и конференции — смотреть «Сигналы».\nУлицы: Lilienthalallee, Frankfurter Ring, рядом A9.\nВ аэропорт: сразу на A9.","Конференции · аэропорт",0]
-].map(([id,name,address,note,tag,core])=>({id,name,address,note,tag,core:!!core}));
+].map(([id,name,address,note,tag,core])=>({id,name,address,note,tag,core:!!core,ll:POINT_LL[id]}));
 // Старые точки (до 22.12.2026) — только чтобы старые записи журнала показывали название.
 const OLD_POINTS={"ABC-05":"Sofitel Bayerpost (старая точка)","ABC-06":"The Charles Hotel (старая точка)","ABC-07":"Bayerischer Hof (старая точка)","ABC-13":"Werksviertel · Ostbahnhof (старая точка)","ABC-15":"Allianz Arena (теперь событие)","ABC-16":"Olympiapark (теперь событие)","ABC-17":"Pasing Bahnhof (старая точка)"};
 const blank=()=>({version:1,synced:[],syncBad:[],logs:[],points:[],housing:[],signals:[],notes:{},eta:{}});
@@ -155,10 +157,26 @@ function endShift(took){
   let min=Math.max(1,Math.round((Date.now()-shift.t0)/60000));
   if(min>240){const v=prompt("Замер идёт "+format(min/60)+" ч — возможно, забыли остановить. Сколько минут вы реально были свободны онлайн?",String(min));if(v===null)return;const n=Math.round(Number(v));if(!(n>0&&n<=1440))return alert("Нужно число минут от 1 до 1440.");min=n}
   const offers=Math.max(shift.offers,took?1:0);
-  const row={date:shift.date,time:shift.time,point:shift.point,minutes:String(min),offers:String(offers),airport:String(shift.airport),accepted:took?"1":"0",completed:took?"1":"0",category:"Все",revenue:"",note:"",method:"timer",forecast:shift.fc??"",id:stamp()};
+  const row={date:shift.date,time:shift.time,point:shift.point,minutes:String(min),offers:String(offers),airport:String(shift.airport),accepted:took?"1":"0",completed:took?"1":"0",category:"Все",revenue:"",note:shift.gps!=null?"GPS: "+shift.gps+" м от точки":"",method:"timer",forecast:shift.fc??"",id:stamp()};
   data.logs.push(row);save();sync();lastShiftId=row.id;shift=null;saveShift();renderShift();renderStats();
   $("shiftStatus").innerHTML="Записано: "+esc(row.point)+", "+min+" мин, "+offers+" предл., "+row.airport+" в MUC"+(took?", заказ взят":"")+". <a href=\"#\" id=\"shiftUndo\">Отменить запись</a>";
   $("shiftUndo").onclick=e=>{e.preventDefault();data.logs=data.logs.filter(l=>l.id!==lastShiftId);save();renderStats();$("shiftStatus").textContent="Запись удалена."};
 }
 $("shiftTook").onclick=()=>endShift(true);$("shiftLeft").onclick=()=>endShift(false);
 renderAll();renderShift();renderAnalysis();sync();loadStats();loadEvents();weatherNow();
+// ---- v0.4.1: GPS — ближайшая точка. Координаты остаются в телефоне, в журнал пишется только расстояние до точки.
+const GPS_NEAR=200; // метров: ближе — вы на перекрёстке (стоите перед светофором); дальше — уже не на точке
+function distM(a,b){const R=6371000,t=x=>x*Math.PI/180,dl=t(b[0]-a[0]),dn=t(b[1]-a[1]),h=Math.sin(dl/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const nearest=pos=>allPoints().filter(p=>p.ll).map(p=>({p,d:distM(pos,p.ll)})).sort((a,b)=>a.d-b.d)[0];
+let lastGps=null;
+function getPos(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(Error("нет GPS"));navigator.geolocation.getCurrentPosition(x=>ok({ll:[x.coords.latitude,x.coords.longitude],acc:x.coords.accuracy,at:Date.now()}),no,{enableHighAccuracy:true,timeout:15000,maximumAge:30000})})}
+$("gpsPick").onclick=async()=>{$("gpsInfo").textContent="Определяю место…";
+  try{lastGps=await getPos();const n=nearest(lastGps.ll);if(!n){$("gpsInfo").textContent="Нет точек с координатами.";return}
+    $("shiftPoint").value=n.p.id;
+    $("gpsInfo").textContent=n.d<=GPS_NEAR?"📍 Вы у "+n.p.id+" · "+n.p.name+" ("+Math.round(n.d)+" м). Можно нажимать «Старт».":"📍 Ближайшая точка — "+n.p.id+" · "+n.p.name+", но до неё "+(n.d>=1000?format(Math.round(n.d/100)/10)+" км":Math.round(n.d)+" м")+(n.d<1000?". Вы рядом, но не на самом перекрёстке: подъедьте ближе, иначе замер будет неточным.":". Вы не на точке: подъедьте к перекрёстку или добавьте свою точку.")}
+  catch(e){$("gpsInfo").textContent=e&&e.code===1?"GPS запрещён. Разрешите доступ к геопозиции для этого сайта в настройках телефона (Safari / Chrome → Геопозиция).":"Не удалось определить место. Попробуйте ещё раз на улице."}};
+// при старте замера: расстояние до выбранной точки (если GPS уже разрешён)
+const startOrig=$("shiftStart").onclick;
+$("shiftStart").onclick=async()=>{startOrig();const id=shift&&shift.point,p=allPoints().find(x=>x.id===id);if(!p||!p.ll)return;
+  try{const pos=lastGps&&Date.now()-lastGps.at<120000?lastGps:await getPos();if(!shift||shift.point!==id)return;shift.gps=Math.round(distM(pos.ll,p.ll));saveShift();
+    if(shift.gps>GPS_NEAR)$("shiftStatus").textContent="Внимание: по GPS вы в "+shift.gps+" м от "+id+". Замер идёт, расстояние запишется в заметку."}catch(e){}};
