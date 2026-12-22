@@ -68,7 +68,7 @@ function accRequest_(b) {
     const s = accSheet_(), f = accFind_(id);
     if (f) {
       s.getRange(f.row, 5).setValue(new Date());
-      if (f.status === "blocked") alert_("b" + id, "Заблокированный пытался войти в приложение квоты\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—") + "\nTelegram ID: " + id);
+      if (f.status === "blocked") attempt_("b" + id, "Заблокированный пытался войти в приложение квоты\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—") + "\nTelegram ID: " + id, clean_(b.name, 80), id, "");
       return { status: f.status };
     }
     s.appendRow([id, clean_(b.name, 80), clean_(b.username, 40), new Date(), new Date(), "pending"]);
@@ -94,6 +94,16 @@ function alert_(key, text) {
   send_(owner, "⚠️ " + text);
 }
 
+// Попытки входа без доступа: сообщение владельцу + строка в листе «Попытки входа» (не чаще раза в 10 минут на одно и то же)
+function attempt_(key, text, who, id, firm) {
+  const cache = CacheService.getScriptCache();
+  if (!cache.get("lg" + key)) {
+    cache.put("lg" + key, "1", 600);
+    try { sh_("Попытки входа", ["Время", "Кто", "Что", "Telegram ID", "Фирма"]).appendRow([new Date(), clean_(who, 80), clean_(text.split("\n")[0], 200), id ? "'" + id : "", clean_(firm || "", 60)]); } catch (e) { console.error(e); }
+  }
+  alert_(key, text);
+}
+
 // ---- Фирмы (версия для автопарков): хозяин видит квоты своих водителей
 function sh_(name, head) {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -116,7 +126,8 @@ function fleetAuth_(b) {
   const f = fleet_(b.code);
   if (killed_()) return null;
   if (f && String(b.key) === String(f.key)) return fleetOff_(f.code) ? null : f;
-  alert_("k" + String(b.code || "").slice(0, 10), "Попытка открыть панель фирмы с неверной ссылкой (код " + clean_(b.code, 10) + ")");
+  if (f && String(f.key) === "OFF-" + String(b.key)) attempt_("k" + f.code, "Шеф фирмы «" + f.name + "» пытался открыть свою панель — она отключена", "шеф " + f.name, "", f.code);
+  else attempt_("k" + String(b.code || "").slice(0, 10), "Попытка открыть панель фирмы с неверной ссылкой (код " + clean_(b.code, 10) + ")", "неизвестный", "", clean_(b.code, 10));
   return null;
 }
 function driver_(id, code) {
@@ -138,7 +149,7 @@ function fleetJoin_(b, id) {
   try {
     const d = driver_(id, f.code);
     if (d) {
-      if (d.status === "blocked") alert_("fb" + id, "Заблокированный водитель фирмы «" + f.name + "» пытался войти\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—") + "\nTelegram ID: " + id);
+      if (d.status === "blocked") attempt_("fb" + id, "Заблокированный водитель фирмы «" + f.name + "» пытался войти\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—") + "\nTelegram ID: " + id, clean_(b.name, 80), id, f.code);
       return { status: d.status, fleet: f.name };
     }
     driversSh_().appendRow([id, f.code, clean_(b.name, 80), clean_(b.username, 40), "pending", b.consent ? new Date() : "", new Date()]);
@@ -176,7 +187,7 @@ function report_(b) {
   if (killed_()) return { ok: false, status: "killed" };
   if (!isOwn && fleetOff_(f.code)) return { ok: false, status: "killed" };
   const d = isOwn ? { status: "ok" } : driver_(id, f.code);
-  if (!d || d.status !== "ok") { alert_("r" + id, "Данные квоты пришли от водителя без доступа (фирма " + f.code + ", Telegram ID " + id + ")"); return { ok: false, status: d ? d.status : "none" }; }
+  if (!d || d.status !== "ok") { attempt_("r" + id, "Данные квоты пришли от водителя без доступа (фирма " + f.code + ", Telegram ID " + id + ")", "водитель", id, f.code); return { ok: false, status: d ? d.status : "none" }; }
   const week = clean_(b.week, 20).replace(/^'/, ""), acc = Math.max(0, Math.min(5000, Number(b.accepted) || 0));
   let done = b.done === "" || b.done == null ? "" : Math.max(0, Math.min(5000, Number(b.done) || 0));
   const per = perMap_(b.per || []);
@@ -346,7 +357,7 @@ function navIssue_(id, name, user) {                       // id уже пров
     }
   } finally { lock.releaseLock(); }
   if (isNew) navAsk_(id, name, user);
-  else if (st === "blocked") alert_("nb" + id, "Заблокированный пытался войти в Navigator\nИмя: " + (name || "—") + "\nTelegram ID: " + id);
+  else if (st === "blocked") attempt_("nb" + id, "Заблокированный пытался войти в Navigator\nИмя: " + (name || "—") + "\nTelegram ID: " + id, name, id, "");
   return { status: st, token: tok, name: name, admin: owner, id: id };
 }
 function navAsk_(id, name, user) {
