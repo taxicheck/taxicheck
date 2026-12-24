@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaxiCheck Unternehmer-Demo</title>
+<meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg">
+<style>
+:root{color-scheme:dark;--bg:#0f1a2b;--card:#18263c;--in:#0d1525;--line:#2c405e;--ink:#f1f5fb;--dim:#a9b7cc;--gold:#ffc91f;--red:#ff6b61;--amb:#f5a524;--grn:#34c77b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 110px}
+h1{font-size:clamp(20px,6vw,28px);line-height:1.1;margin:0}h1 b{color:var(--gold)}h2{font-size:21px;margin:0 0 12px}p{margin:0}
+.dim{color:var(--dim);font-size:15px}[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--in);padding:8px 14px}
+input{width:100%;font-size:20px}button{cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.main{background:var(--gold);color:#1b1500;border-color:var(--gold)}
+.card{background:var(--card);border-radius:18px;padding:18px;margin-top:16px}
+.bar{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1 1 auto;padding:8px 10px}
+[aria-pressed=true]{background:var(--gold);color:#1b1500;border-color:var(--gold)}
+.good{--c:var(--grn)}.near{--c:var(--amb)}.bad{--c:var(--red)}.none{--c:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<header class="bar" style="flex-wrap:nowrap"><div><h1>TaxiCheck <b>Uber-Quote</b></h1></div>
+<select id="lang" style="flex:none;padding:8px 10px;font-size:16px" aria-label="Sprache / Язык"><option value="de">Deutsch</option><option value="ru">Русский</option></select></header>
+<p class="dim" data-t="note" style="margin:10px 0 16px">Demo mit erfundenen Fahrern. Keine Verbindung zu Uber, Octopy oder Telegram. Eingaben bleiben nur in diesem Browser.</p>
+<div class="seg" id="tabs"><button data-tab="boss" aria-pressed="true" data-t="boss">Unternehmer</button><button data-tab="drv" aria-pressed="false" data-t="drv">Fahrer</button></div>
+
+<style>
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:16px 0;border-top:1px solid var(--line)}
+.row strong{font-size:19px;overflow-wrap:anywhere}.pct{font-size:28px;font-weight:800;line-height:1.1;color:var(--c);text-align:right}
+.st{color:var(--c);font-weight:600;font-size:15px;text-align:right}.act{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}.act button{flex:1}
+.del{color:var(--red)}#addf{display:grid;gap:10px;margin-top:14px}
+</style>
+<section id="boss">
+<div class="card"><h2 data-t="firm">Musterfirma GmbH</h2><div class="seg" id="per"></div><p class="dim" id="sum" style="margin-top:12px"></p></div>
+<div class="card"><div class="bar"><h2 style="margin:0" data-t="drivers">Fahrer</h2><button class="main" id="add" data-t="add">Fahrer hinzufügen</button></div>
+<form id="addf" hidden><label for="nm" data-t="name">Name des Fahrers</label><input id="nm" maxlength="40" autocomplete="off"><div class="act"><button class="main" data-t="save">Speichern</button><button type="button" id="cancel" data-t="cancel">Abbrechen</button></div><p id="nerr" role="alert" style="color:var(--red)"></p></form>
+<div id="list" style="margin-top:14px"></div></div>
+<details class="card" id="gone"><summary id="gsum"></summary><div id="glist"></div></details>
+<button id="reset" data-t="reset" style="width:100%;margin-top:16px">Demo zurücksetzen</button>
+</section>
+
+<style>
+.big{font-size:60px;font-weight:800;line-height:1.1}#days{list-style:none;margin:8px 0 16px;padding:0;color:var(--dim)}
+.box{background:var(--in);border-left:7px solid var(--c);border-radius:14px;padding:16px;margin-bottom:14px;font-size:18px}.box b{display:block;font-size:20px}
+.f{display:block;color:var(--dim);margin:16px 0 6px}
+</style>
+<section id="drv" hidden>
+<div class="card"><label class="f" style="margin-top:0" for="who" data-t="who">Ansicht von</label><select id="who" style="width:100%"></select>
+<p class="dim" style="margin-top:14px" data-t="week">Woche ab 21.12., 04:00</p><p class="dim" data-t="acc">Angenommen</p><div class="big" id="A"></div><ul id="days"></ul>
+<div class="act"><button class="main" id="plus" data-t="plus">+ Auftrag annehmen</button><button id="minus" data-t="minus" style="flex:0 1 auto">Zurück</button></div><p class="dim" style="margin-top:10px" data-t="auto">In der echten App zählt das automatisch.</p></div>
+<div class="card"><div id="res" aria-live="polite"></div>
+<label class="f" for="D" data-t="done">Durchgeführt (aus Uber Driver)</label><input id="D" inputmode="numeric" autocomplete="off">
+<label class="f" for="U" data-t="uq">Uber-Quote aus der Nachricht am Montag, %</label><input id="U" inputmode="decimal" autocomplete="off"></div>
+</section>
+</main>
+<style>#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:608px;margin:auto;background:#fff;color:#111;border-radius:14px;padding:8px 8px 8px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}#toast button{background:#111;color:#fff}</style>
+<div id="toast" role="status" hidden><span></span><button id="undo" data-t="undo">Rückgängig</button></div>
+<script>{
+const T={de:{note:'Demo mit erfundenen Fahrern. Keine Verbindung zu Uber, Octopy oder Telegram. Eingaben bleiben nur in diesem Browser.',nostore:' Achtung: Dieser Browser speichert nichts, beim Schließen gehen Eingaben verloren.',boss:'Unternehmer',drv:'Fahrer',firm:'Musterfirma GmbH',drivers:'Fahrer',add:'Fahrer hinzufügen',name:'Name des Fahrers',save:'Speichern',cancel:'Abbrechen',reset:'Demo zurücksetzen',reset2:'Wirklich alles zurücksetzen? Noch einmal tippen',who:'Ansicht von',week:'Woche ab 21.12., 04:00',acc:'Angenommen',plus:'+ Auftrag annehmen',minus:'Zurück',auto:'In der Demo tippst du selbst. In der echten App zählt das automatisch.',done:'Durchgeführt (aus Uber Driver)',uq:'Uber-Quote aus der Nachricht am Montag, %',undo:'Rückgängig',
+per:['Erste Woche','Zweite Woche','Dritte Woche','Diese Woche','Gesamter Monat'],dates:['1.–6. Dezember','7.–13. Dezember','14.–20. Dezember','21.–23. Dezember','1.–23. Dezember'],days:['Mo. 21.12.','Di. 22.12.','Mi. 23.12.'],
+sum:(d,n,b)=>`${d} · ${n} Fahrer · ${b} unter 50 %`,of:(d,a)=>`${d} von ${a} durchgeführt`,st:{good:'gut',near:'knapp',bad:'unter 50 %',none:'keine Daten'},mon:u=>'Uber am Montag: '+u,view:'Ansehen',del:'Löschen',gone:n=>`Gelöschte Fahrer (${n})`,back:'Zurückholen',deleted:n=>n+' gelöscht',empty:'Noch keine Fahrer. Fügen Sie den ersten hinzu.',need:'Bitte einen Namen eingeben.',dup:'Diesen Namen gibt es schon.',
+tot:'Gesamtquote',thisw:'Diese Woche',skip:(n,w)=>`Du kannst noch ${n} auslassen – ${w} bleibt über 50 %.`,run:(n,w)=>`Führe ${n} nacheinander ohne Ausfall durch, dann ist ${w} sicher über 50 %.`,g:'die Gesamtquote',w:'die Woche',never:'Über 50 % ist diese Woche nicht mehr erreichbar. Halte die Woche so hoch wie möglich.',nou:'Bitte die Uber-Quote vom Montag eintragen (0 bis 100).',noa:'Noch keine Aufträge in dieser Woche.',nod:'Bitte eintragen, wie viele Fahrten durchgeführt sind.',many:'Mehr durchgeführt als angenommen – bitte prüfen.',form:(u,p)=>`(${u} Uber am Montag + ${p} diese Woche) : 2`},
+ru:{note:'Демо с выдуманными водителями. Связи с Uber, Octopy и Telegram нет. Введённое остаётся только в этом браузере.',nostore:' Внимание: этот браузер ничего не сохраняет, после закрытия данные пропадут.',boss:'Предприниматель',drv:'Водитель',firm:'Musterfirma GmbH',drivers:'Водители',add:'Добавить водителя',name:'Имя водителя',save:'Сохранить',cancel:'Отмена',reset:'Сбросить демо',reset2:'Точно сбросить всё? Нажмите ещё раз',who:'Экран водителя',week:'Неделя с 21.12., 04:00',acc:'Принято',plus:'+ Принять заказ',minus:'Назад',auto:'В демо вы нажимаете сами. В настоящем приложении это считается автоматически.',done:'Выполнено (из Uber Driver)',uq:'Квота Uber из сообщения в понедельник, %',undo:'Вернуть',
+per:['Первая неделя','Вторая неделя','Третья неделя','Эта неделя','Весь месяц'],dates:['1–6 декабря','7–13 декабря','14–20 декабря','21–23 декабря','1–23 декабря'],days:['Пн 21.12.','Вт 22.12.','Ср 23.12.'],
+sum:(d,n,b)=>`${d} · водителей: ${n} · ниже 50 %: ${b}`,of:(d,a)=>`выполнено ${d} из ${a}`,st:{good:'хорошо',near:'на грани',bad:'ниже 50 %',none:'нет данных'},mon:u=>'Uber в понедельник: '+u,view:'Посмотреть',del:'Удалить',gone:n=>`Удалённые водители (${n})`,back:'Вернуть',deleted:n=>n+': удалён',empty:'Водителей пока нет. Добавьте первого.',need:'Введите имя.',dup:'Такое имя уже есть.',
+tot:'Общая квота',thisw:'Эта неделя',skip:(n,w)=>`Можно ещё не выполнить: ${n} – ${w} останется выше 50 %.`,run:(n,w)=>`Выполните подряд без отмен: ${n} – и ${w} будет надёжно выше 50 %.`,g:'общая квота',w:'неделя',never:'На этой неделе выше 50 % уже не получится. Держите неделю как можно выше.',nou:'Впишите квоту Uber из сообщения в понедельник (от 0 до 100).',noa:'На этой неделе заказов ещё нет.',nod:'Впишите, сколько поездок выполнено.',many:'Выполнено больше, чем принято – проверьте.',form:(u,p)=>`(${u} Uber в понедельник + ${p} эта неделя) : 2`}};
+const KEY='taxicheck-demo-v1',$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// w: abgeschlossene Wochen [angenommen, durchgeführt]; days: aktuelle Woche; d/u: Eingaben als Text
+const seed=()=>({lang:'de',tab:'boss',per:3,cur:1,next:5,drivers:[
+{id:1,name:'Max Muster',w:[[118,66],[142,75],[131,62]],days:[15,21,17],d:'30',u:'48'},
+{id:2,name:'Anna Beispiel',w:[[96,61],[110,70],[104,68]],days:[14,18,9],d:'28',u:'63'},
+{id:3,name:'Tom Test',w:[[127,52],[133,58],[120,55]],days:[19,21,12],d:'22',u:'44'},
+{id:4,name:'Erika Probe',w:[[88,47],[101,53],[97,52]],days:[12,15,8],d:'18',u:'53'}],gone:[]});
+let S=seed(),store=true,timer,armed=0;
+const load=()=>{try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.drivers))S={...seed(),...x}}catch(e){store=false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));store=true}catch(e){store=false}};
+const t=()=>T[S.lang],sumA=x=>x.days.reduce((a,b)=>a+b,0);
+const num=s=>{s=String(s).trim().replace(',','.');return /^\d+(\.\d+)?$/.test(s)?+s:null};
+const done=x=>{const n=num(x.d);return n!==null&&Number.isInteger(n)?n:null},uber=x=>{const n=num(x.u);return n!==null&&n<=100?n:null};
+const fmt=p=>p.toLocaleString(S.lang,{maximumFractionDigits:1})+' %';
+const cls=p=>p===null?'none':p<50?'bad':p<53?'near':'good';
+const period=(x,i)=>{const c=[sumA(x),done(x)];if(i<3)return x.w[i]||[0,0];if(i===3)return c;return [...x.w,c].reduce((s,v)=>[s[0]+v[0],v[1]===null&&v[0]?null:s[1]===null?null:s[1]+(v[1]||0)],[0,0])};
+const pct=([a,d])=>a&&d!==null&&d<=a?d/a*100:null;
+// Ziel 51,5 % wie in der App: kleiner Sicherheitsabstand zu 50 %
+const advice=(a,d,goal,what)=>{if(goal<=0)return t().skip('∞',what);if(d/a>=goal-1e-9)return t().skip(Math.floor(d/goal-a+1e-9),what);if(goal>=1)return t().never;return t().run(Math.ceil((goal*a-d)/(1-goal)-1e-9),what)};
+const box=(c,b,s,f)=>`<div class="box ${c}"><b>${b}</b>${s}${f?`<div class="dim" style="margin-top:6px">${f}</div>`:''}</div>`;
+const cur=()=>S.drivers.find(x=>x.id===S.cur)||S.drivers[0];
+function result(){const x=cur();if(!x)return;const L=t(),a=sumA(x),d=done(x),u=uber(x);$('A').textContent=a;
+$('days').innerHTML=L.days.map((n,i)=>`<li>${n}: ${x.days[i]}</li>`).join('');$('minus').disabled=!x.days[2];
+let h;if(!a)h=box('none',L.thisw,L.noa);else if(d===null)h=box('none',L.thisw,L.nod);else if(d>a)h=box('bad',L.thisw,L.many);else{const p=d/a*100;
+h=(u===null?box('none',L.tot,L.nou):box(cls((u+p)/2),`${L.tot}: ${fmt((u+p)/2)}`,advice(a,d,(103-u)/100,L.g),L.form(fmt(u),fmt(p))))+box(cls(p),`${L.thisw}: ${L.of(d,a)} = ${fmt(p)}`,advice(a,d,.515,L.w))}
+$('res').innerHTML=h}
+function render(){const L=t();document.documentElement.lang=S.lang;$('lang').value=S.lang;
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=L[e.dataset.t]+(e.dataset.t==='note'&&!store?L.nostore:''));armed=0;
+document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===S.tab));$('boss').hidden=S.tab!=='boss';$('drv').hidden=S.tab!=='drv'||!S.drivers.length;
+if(S.tab==='drv'&&!S.drivers.length){S.tab='boss';return render()}
+$('per').innerHTML=L.per.map((n,i)=>`<button data-per="${i}" aria-pressed="${i===S.per}">${n}</button>`).join('');
+const R=S.drivers.map(x=>{const v=period(x,S.per);return{x,v,p:pct(v)}}).sort((a,b)=>(a.p??999)-(b.p??999));
+$('sum').textContent=L.sum(L.dates[S.per],R.length,R.filter(r=>r.p!==null&&r.p<50).length);
+$('list').innerHTML=R.map(({x,v,p})=>`<div class="row ${cls(p)}"><strong>${esc(x.name)}</strong><span class="pct">${p===null?'–':fmt(p)}</span><span class="dim">${L.of(v[1]??'–',v[0])}<br>${L.mon(uber(x)===null?'–':fmt(uber(x)))}</span><span class="st">${L.st[cls(p)]}</span><div class="act"><button data-view="${x.id}">${L.view}</button><button class="del" data-del="${x.id}">${L.del}</button></div></div>`).join('')||`<p class="dim">${L.empty}</p>`;
+$('gone').hidden=!S.gone.length;$('gsum').textContent=L.gone(S.gone.length);
+$('glist').innerHTML=S.gone.map(x=>`<div class="row"><strong>${esc(x.name)}</strong><button data-back="${x.id}">${L.back}</button></div>`).join('');
+const x=cur();if(x){S.cur=x.id;$('who').innerHTML=S.drivers.map(y=>`<option value="${y.id}">${esc(y.name)}</option>`).join('');$('who').value=x.id;$('D').value=x.d;$('U').value=x.u;result()}}
+const go=()=>{save();render()};
+const back=id=>{const x=S.gone.find(y=>y.id===id);if(x){S.gone=S.gone.filter(y=>y!==x);S.drivers.push(x)}$('toast').hidden=true;go()};
+const closeAdd=()=>{$('addf').hidden=true;$('nm').value='';$('nerr').textContent=''};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+if(D.tab){S.tab=D.tab;go()}else if(D.per){S.per=+D.per;go()}else if(D.view){S.cur=+D.view;S.tab='drv';go();scrollTo(0,0)}
+else if(D.del){const x=S.drivers.find(y=>y.id===+D.del);S.drivers=S.drivers.filter(y=>y!==x);S.gone.push(x);go();$('toast').firstElementChild.textContent=t().deleted(x.name);$('undo').onclick=()=>back(x.id);$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,7000)}
+else if(D.back)back(+D.back)});
+$('add').onclick=()=>{$('addf').hidden=false;$('nm').focus()};$('cancel').onclick=closeAdd;
+$('addf').onsubmit=e=>{e.preventDefault();const n=$('nm').value.trim();if(!n)return $('nerr').textContent=t().need;if([...S.drivers,...S.gone].some(x=>x.name.toLowerCase()===n.toLowerCase()))return $('nerr').textContent=t().dup;
+S.drivers.push({id:S.next++,name:n,w:[[0,0],[0,0],[0,0]],days:[0,0,0],d:'',u:''});closeAdd();go()};
+$('reset').onclick=()=>{if(!armed){armed=1;$('reset').textContent=t().reset2;return}S={...seed(),lang:S.lang};$('toast').hidden=true;go()};
+$('lang').onchange=e=>{S.lang=e.target.value;go()};$('who').onchange=e=>{S.cur=+e.target.value;go()};
+$('plus').onclick=()=>{cur().days[2]++;save();result()};$('minus').onclick=()=>{const x=cur();if(x.days[2])x.days[2]--;save();result()};
+$('D').oninput=e=>{cur().d=e.target.value;save();result()};$('U').oninput=e=>{cur().u=e.target.value;save();result()};
+load();save();render();
+const h=window.claude?.hot;h?.snapshot?.(()=>S);h?.ready?.(d=>{if(d&&Array.isArray(d.drivers)){S=d;go()}});
+}</script></body></html>
