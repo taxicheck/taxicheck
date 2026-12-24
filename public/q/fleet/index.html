@@ -1,145 +1,126 @@
 <!DOCTYPE html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#0f1b2d">
-<title>TaxiCheck Quota — Fuhrpark</title>
-<meta name="apple-mobile-web-app-capable" content="yes">
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f1a2b"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>TaxiCheck Unternehmer</title><link rel="icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
-  :root { --bg:#0f1b2d; --card:#17263d; --text:#eef3fa; --muted:#9fb0c7; --accent:#f5c518; --ok:#2fbf71; --warn:#f0a020; --bad:#e5484d; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding:max(16px,env(safe-area-inset-top)) 16px 24px; }
-  .wrap { max-width:720px; margin:0 auto; }
-  header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
-  h1 { font-size:22px; margin:0; } h1 span { color:var(--accent); }
-  .sub { color:var(--muted); font-size:14px; margin:2px 0 0; }
-  select, button { font-size:14px; border-radius:10px; }
-  select { background:var(--card); color:var(--text); border:1px solid #2c4060; padding:8px; }
-  .days { margin:8px 0 0; padding-inline-start:18px; font-size:14px; color:var(--text); line-height:1.5; }
-  .warnline { color:var(--warn); font-size:14px; margin-top:6px; }
-  .uber { display:flex; gap:8px; margin-top:8px; align-items:center; }
-  .uber input { width:90px; font-size:16px; padding:8px; border-radius:8px; border:1px solid #2c4060; background:#0c1626; color:var(--text); }
-  .uber button { width:auto; margin:0; padding:8px 12px; font-size:14px; }
-  details.more { margin-top:10px; } details.more summary { cursor:pointer; color:var(--muted); font-size:14px; }
-  .uber label { font-size:13px; color:var(--muted); flex:1; }
-  .accbig { font-size:30px; font-weight:800; margin-top:8px; }
-  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:10px; }
-  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .name { font-weight:700; font-size:17px; }
-  .muted { color:var(--muted); font-size:13px; }
-  .pct { font-size:26px; font-weight:800; }
-  .ok .pct { color:var(--ok); } .warn .pct { color:var(--warn); } .bad .pct { color:var(--bad); } .none .pct { color:var(--muted); }
-  .card.ok { border-inline-start:6px solid var(--ok); } .card.warn { border-inline-start:6px solid var(--warn); } .card.bad { border-inline-start:6px solid var(--bad); } .card.none { border-inline-start:6px solid #2c4060; }
-  .btns { display:flex; gap:8px; margin-top:10px; }
-  .btns button { flex:1; padding:10px; border:0; font-weight:600; }
-  .allow { background:var(--ok); color:#06210f; } .block { background:transparent; color:var(--bad); border:1px solid var(--bad) !important; }
-  h2 { font-size:15px; color:var(--muted); margin:18px 0 8px; font-weight:600; }
-  #err { background:#3a1517; color:#ffd6d6; padding:12px; border-radius:12px; margin-bottom:12px; }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header>
-    <div><h1>TaxiCheck <span id="t_title"></span></h1><p class="sub" id="fleet"></p></div>
-    <select id="lang"><option value="de">Deutsch</option><option value="ru">Русский</option><option value="en">English</option></select>
-  </header>
-  <div id="err" hidden></div>
-  <p class="muted" id="upd"></p>
-  <div id="list"></div>
+:root{color-scheme:dark;--bg:#0f1a2b;--card:#18263c;--in:#0d1525;--line:#2c405e;--ink:#f1f5fb;--dim:#a9b7cc;--gold:#ffc91f;--red:#ff6b61;--amb:#f5a524;--grn:#34c77b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 110px}
+h1{font-size:clamp(20px,6vw,28px);line-height:1.1;margin:0}h1 b{color:var(--gold)}h2{font-size:21px;margin:0}p{margin:0}
+.dim{color:var(--dim);font-size:15px}.warn{color:var(--amb);font-size:15px}
+button,input,select{font:inherit;color:inherit;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--in);padding:8px 14px}
+input{width:100%;font-size:20px}button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.main,[aria-pressed=true]{background:var(--gold);color:#1b1500;border-color:var(--gold)}
+.card{background:var(--card);border-radius:18px;padding:18px;margin-top:16px}
+.bar{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.seg button{flex:1 1 30%;padding:6px 8px;line-height:1.2}.seg small{display:block;font-weight:400;font-size:13px}
+.ok{--c:var(--grn)}.near{--c:var(--amb)}.bad{--c:var(--red)}.none{--c:var(--dim)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:16px 0;border-top:1px solid var(--line)}
+.row strong{font-size:19px;overflow-wrap:anywhere}.pct{font-size:28px;font-weight:800;line-height:1.1;color:var(--c);text-align:right}
+.st{color:var(--c);font-weight:600;font-size:15px;text-align:right}.act{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}.act button{flex:1}
+.wide{grid-column:1/-1}.del{color:var(--red)}
+.big{font-size:60px;font-weight:800;line-height:1.1}ul{list-style:none;margin:8px 0 0;padding:0;color:var(--dim)}
+.box{background:var(--in);border-left:7px solid var(--c);border-radius:14px;padding:16px;margin-top:14px;font-size:18px}.box b{display:block;font-size:20px}
+label{display:block;color:var(--dim);margin:16px 0 6px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--in);border-radius:12px;padding:14px;font:inherit;font-size:16px;margin:12px 0}
+#err{background:#4a1c1c;border-radius:14px;padding:14px;margin-top:16px}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:608px;margin:auto;background:#fff;color:#111;border-radius:14px;padding:8px 8px 8px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}#toast button{background:#111;color:#fff}
+</style></head><body><main>
+<header class="bar" style="flex-wrap:nowrap"><div><h1>TaxiCheck <b>Uber-Quote</b></h1><p class="dim" id="firm"></p></div>
+<select id="lang" aria-label="Sprache / Язык" style="flex:none;padding:8px 10px;font-size:16px"><option value="de">Deutsch</option><option value="ru">Русский</option></select></header>
+<div id="err" role="alert" hidden></div>
+<div id="home" hidden>
+ <div class="card"><h2 data-t="period"></h2><div class="seg" id="per"></div><p class="dim" id="sum" style="margin-top:12px"></p></div>
+ <div class="card" id="pend" hidden><h2 data-t="pending"></h2><div id="plist" style="margin-top:12px"></div></div>
+ <div class="card"><div class="bar"><h2 data-t="drivers"></h2><button class="main" id="add" data-t="add"></button></div>
+  <div id="inv" hidden><p style="margin-top:14px" data-t="invhow"></p><pre id="invt"></pre><div class="act"><button class="main" id="copy" data-t="copy"></button><button id="invx" data-t="close"></button></div></div>
+  <div id="list" style="margin-top:14px"></div></div>
+ <details class="card" id="gone"><summary id="gsum"></summary><div id="glist" style="margin-top:10px"></div></details>
+ <p class="dim" id="upd" style="margin-top:16px"></p><p class="dim" data-t="own" style="margin-top:6px"></p>
 </div>
-<script>
-const URL_ = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
-const T = {
-  de: { weekonly:"nur diese Woche {p} %", start:"Start {s} % (Basis {w})", moreinfo:"Mehr", startl:"Uber-Quote am Montag, %", withstart:"Mit Startquote {s} %: {p} %", title:"Fahrer-Quoten", pending:"Wartet auf Freigabe", drivers:"Fahrer", blocked:"Gesperrt", acc:"Angenommen", done:"Durchgeführt", reserve:"Puffer {n}", below:"{n} Fahrten fehlen bis 50 %", nodata:"Diese Woche noch keine Daten", allow:"Freigeben", block:"Sperren", unblock:"Wieder freigeben", upd:"Aktualisiert {d} · automatisch jede Minute", bad:"Link ungültig. Bitte den vollständigen Link aus Telegram öffnen.", none:"Noch keine Fahrer. Gib ihnen den Firmencode {c} und den App-Link.", nodone:"Durchgeführt nicht eingetragen", consent:"Einwilligung erteilt", last:"zuletzt {d}", deleted:"⚠️ {n} Octopy-Nachrichten gelöscht (gezählt waren {m})", delday:"{n} gelöscht", uber:"Offizielle Uber-Quote %", save:"Speichern", diff:"App {a} % · Uber {u} % · Abweichung {d} Prozentpunkte", bossdone:"Durchgeführt laut Uber Fleet (von Ihnen)", drvsays:"Fahrer: {n}" },
-  ru: { weekonly:"только эта неделя {p} %", start:"старт {s} % (база {w})", moreinfo:"Подробнее", startl:"Квота Uber в понедельник, %", withstart:"С учётом старта {s} %: {p} %", title:"Квоты водителей", pending:"Ждут разрешения", drivers:"Водители", blocked:"Заблокированы", acc:"Принято", done:"Выполнено", reserve:"Запас {n}", below:"До 50 % не хватает {n} поездок", nodata:"На этой неделе данных пока нет", allow:"Пустить", block:"Заблокировать", unblock:"Разблокировать", upd:"Обновлено {d} · само обновляется раз в минуту", bad:"Ссылка неверная. Откройте полную ссылку из Telegram.", none:"Водителей пока нет. Дайте им код фирмы {c} и ссылку на приложение.", nodone:"Выполненные не вписаны", consent:"Согласие дано", last:"последний раз {d}", deleted:"⚠️ Стёрто сообщений Octopy: {n} (было посчитано {m})", delday:"стёрто {n}", uber:"Официальная квота Uber, %", save:"Сохранить", diff:"Приложение {a} % · Uber {u} % · разница {d} п.п.", bossdone:"Выполнено по Uber Fleet (вписывает шеф)", drvsays:"у водителя: {n}" },
-  en: { weekonly:"this week only {p} %", start:"start {s} % (base {w})", moreinfo:"More", startl:"Uber rate on Monday, %", withstart:"With start rate {s} %: {p} %", title:"Driver quotas", pending:"Waiting for approval", drivers:"Drivers", blocked:"Blocked", acc:"Accepted", done:"Completed", reserve:"Buffer {n}", below:"{n} trips short of 50 %", nodata:"No data this week yet", allow:"Allow", block:"Block", unblock:"Unblock", upd:"Updated {d} · refreshes every minute", bad:"Invalid link. Please open the full link from Telegram.", none:"No drivers yet. Give them the company code {c} and the app link.", nodone:"Completed not entered", consent:"Consent given", last:"last {d}", deleted:"⚠️ {n} Octopy messages deleted (counted before: {m})", delday:"{n} deleted", uber:"Official Uber quota %", save:"Save", diff:"App {a} % · Uber {u} % · difference {d} points", bossdone:"Completed per Uber Fleet (entered by you)", drvsays:"driver: {n}" },
-};
-let lang = (()=>{ try { const s = localStorage.getItem("tqf_lang"); if (T[s]) return s; } catch {} const c=(navigator.language||"de").slice(0,2); return T[c]?c:"de"; })();
-const t = (k, v={}) => (T[lang][k]||T.en[k]).replace(/\{(\w+)\}/g, (_,x)=>v[x]??"");
-const [CODE, KEY] = decodeURIComponent(location.hash.slice(1)).split(":");
-let data = null;
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt = (d) => new Intl.DateTimeFormat(lang, { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }).format(d);
-function weekKey() { const d = new Date(Date.now() - 4*3600e3), dow = (d.getDay()+6)%7, m = new Date(d.getFullYear(), d.getMonth(), d.getDate()-dow); return `${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,"0")}-${String(m.getDate()).padStart(2,"0")}`; }
-async function post(body) { const r = await fetch(URL_, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ code: CODE, key: KEY }, body)) }); return r.json(); }
-async function load() {
-  if (!CODE || !KEY) { showErr(t("bad")); return; }
-  try { data = await post({ type:"fleet_list" }); } catch (e) { showErr(String(e)); return; }
-  if (!data.ok) { showErr(t("bad")); return; }
-  document.getElementById("err").hidden = true;
-  render();
-}
-function showErr(m) { const e = document.getElementById("err"); e.textContent = m; e.hidden = false; }
-function card(d) {
-  const wkOf = (w) => { if (!w) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(w)) return w; const x = new Date(w); return isNaN(x) ? String(w) : `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`; };
-  const wk = weekKey(), isCur = wkOf(d.week) === wk, cur = isCur && d.accepted != null && d.accepted !== "";
-  const boss = isCur && d.doneBoss !== "" && d.doneBoss != null ? Number(d.doneBoss) : null;
-  const dEff = boss != null ? boss : (d.done === "" || d.done == null ? null : Number(d.done));
-  const st = isCur && d.start !== "" && d.start != null ? Number(d.start) : "";
-  const nf = new Intl.NumberFormat(lang, { maximumFractionDigits:1 });
-  let cls = "none", big = "–", line = t("nodata"), more = "", warn = "";
-  if (cur) {
-    const acc = Math.max(Number(d.accepted) || 0, Number(d.maxAcc) || 0), done = dEff;
-    if (done == null) { line = `${t("acc")}: ${acc} · ${t("nodone")}`; }
-    else if (acc > 0) {
-      const pct = 100*done/acc;
-      if (st !== "") {                         // Startquote zählt so viel wie die laufende Woche
-        const W = Number(d.prevAcc) || 150, p = (st*W/100 + done)/(W + acc)*100, r = Math.floor(2*(st*W/100 + done) - (W + acc));
-        cls = p < 50 ? "bad" : r <= 3 ? "warn" : "ok"; big = nf.format(p) + " %";
-        line = `${t("acc")}: ${acc} · ${t("done")}: ${done} · ${t("weekonly",{p:nf.format(pct)})} · ${t("start",{s:st,w:Number(d.prevAcc) || 150})}`;
-      } else {
-        const r = 2*done - acc;
-        cls = r < 0 ? "bad" : r <= 3 ? "warn" : "ok"; big = nf.format(pct) + " %";
-        line = `${t("acc")}: ${acc} · ${t("done")}: ${done} · ${r >= 0 ? t("reserve",{n:r}) : t("below",{n:-r})}`;
-      }
-    } else { line = `${t("acc")}: 0`; }
-    const pj = (j) => { try { return typeof j === "string" ? JSON.parse(j || "[]") : (j || []); } catch { return []; } };
-    const per = pj(d.per), maxPer = pj(d.maxPer), now = Object.fromEntries(per.map(([k,n]) => [k, Number(n)]));
-    const list = maxPer.length ? maxPer : per, accNow = Number(d.accepted) || 0, accMax = Math.max(accNow, Number(d.maxAcc) || 0);
-    const fd = new Intl.DateTimeFormat(lang, { weekday:"short", day:"2-digit", month:"2-digit" });
-    if (list.length) more += `<ul class="days">${list.map(([k,n]) => { const gone = Number(n) - (now[k] || 0); return `<li>${esc(fd.format(new Date(k+"T12:00:00")))}: ${Number(n)}${gone > 0 ? ` <span style="color:var(--warn)">(${t("delday",{n:gone})})</span>` : ""}</li>`; }).join("")}</ul>`;
-    if (accMax > accNow) warn = `<div class="warnline">${t("deleted",{n:accMax-accNow,m:accMax})}</div>`;
-  }
-  let days = "";
-  if (d.status === "ok") {
-    const drv = d.done === "" || d.done == null ? "" : Number(d.done);
-    days += `<div class="uber"><label>${t("startl")}</label><input type="text" inputmode="decimal" data-sid="${esc(d.id)}" value="${st}"><button class="secondary" data-ssave="${esc(d.id)}">${t("save")}</button></div>`;
-    days += `<div class="uber"><label>${t("bossdone")}${boss != null && drv !== "" && drv !== boss ? ` <span style="color:var(--warn)">(${t("drvsays",{n:drv})})</span>` : ""}</label><input type="text" inputmode="numeric" data-did="${esc(d.id)}" value="${boss != null ? boss : ""}"><button class="secondary" data-dsave="${esc(d.id)}">${t("save")}</button></div>`;
-  }
-  const at = d.at ? t("last", { d: fmt(new Date(d.at)) }) : "";
-  let btns = "";
-  if (d.status === "pending") btns = `<div class="btns"><button class="allow" data-id="${esc(d.id)}" data-st="ok">${t("allow")}</button><button class="block" data-id="${esc(d.id)}" data-st="blocked">${t("block")}</button></div>`;
-  else if (d.status === "ok") btns = `<details class="more"><summary>${t("moreinfo")}</summary>${more}<div class="muted" style="margin-top:6px">${at}</div><div class="btns"><button class="block" data-id="${esc(d.id)}" data-st="blocked">${t("block")}</button></div></details>`;
-  else btns = `<div class="btns"><button class="allow" data-id="${esc(d.id)}" data-st="ok">${t("unblock")}</button></div>`;
-  return `<div class="card ${d.status==="ok"?cls:"none"}"><div class="row"><div><div class="name">${esc(d.name||"—")}</div><div class="muted">${d.username?"@"+esc(d.username)+" · ":""}${d.consent?t("consent"):""}</div></div>${d.status==="ok"?`<div class="pct">${big}</div>`:""}</div>${d.status==="ok"?`<div class="muted" style="margin-top:4px">${line}</div>`+warn+days:""}${btns}</div>`;
-}
-function render() {
-  document.documentElement.lang = lang;
-  document.getElementById("t_title").textContent = t("title");
-  document.getElementById("lang").value = lang;
-  if (!data) return;
-  document.getElementById("fleet").textContent = data.name + " · " + CODE;
-  document.getElementById("upd").textContent = t("upd", { d: fmt(new Date()) });
-  const order = { bad:0, warn:1, none:2, ok:3 };
-  const groups = [["pending", t("pending")], ["ok", t("drivers")], ["blocked", t("blocked")]];
-  let html = "";
-  for (const [st, title] of groups) {
-    const items = data.drivers.filter(d => d.status === st);
-    if (!items.length) continue;
-    html += `<h2>${title} (${items.length})</h2>` + items.map(card).join("");
-  }
-  if (!data.drivers.length) html = `<div class="card">${esc(t("none",{c:CODE}))}</div>`;
-  const list = document.getElementById("list");
-  list.innerHTML = html;
-  list.querySelectorAll("button[data-dsave]").forEach(b => b.onclick = async () => { const id = b.dataset.dsave, v = list.querySelector(`input[data-did="${id}"]`).value.trim(); b.disabled = true; await post({ type:"fleet_done", tg_id:id, week:weekKey(), done:v }); load(); });
-  list.querySelectorAll("button[data-ssave]").forEach(b => b.onclick = async () => { const id = b.dataset.ssave, v = list.querySelector(`input[data-sid="${id}"]`).value.trim(); b.disabled = true; await post({ type:"fleet_start", tg_id:id, week:weekKey(), start:v }); load(); });
-  list.querySelectorAll("button[data-usave]").forEach(b => b.onclick = async () => { const id = b.dataset.usave, v = list.querySelector(`input[data-uid="${id}"]`).value.trim(); b.disabled = true; await post({ type:"fleet_uber", tg_id:id, week:weekKey(), uber:v }); load(); });
-  list.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => { b.disabled = true; await post({ type:"fleet_set", tg_id:b.dataset.id, status:b.dataset.st }); load(); });
-}
-document.getElementById("lang").onchange = (e) => { lang = e.target.value; try { localStorage.setItem("tqf_lang", lang); } catch {} render(); };
-render(); load(); setInterval(() => { const a = document.activeElement; if (a && a.matches && (a.matches("input[data-did],input[data-sid]") || document.querySelector("details.more[open]"))) return; load(); }, 60000);
-</script>
-</body>
-</html>
+<div id="one" hidden><button id="back" data-t="back" style="margin-top:16px"></button>
+ <div class="card"><h2 id="on" style="overflow-wrap:anywhere"></h2><p class="dim" id="ow" style="margin-top:8px"></p><p class="dim" data-t="acc" style="margin-top:8px"></p><div class="big" id="oa"></div><ul id="od"></ul><p class="warn" id="odel" style="margin-top:8px"></p><p class="dim" id="ost" style="margin-top:8px"></p><p class="warn" id="oold" style="margin-top:4px"></p></div>
+ <div class="card"><div id="ob"></div>
+  <form id="of"><label for="fd" data-t="fdone"></label><input id="fd" inputmode="numeric" autocomplete="off"><p class="dim" id="fdn" style="margin-top:6px"></p>
+  <label for="fs" data-t="fstart"></label><input id="fs" inputmode="decimal" autocomplete="off"><p class="dim" id="fsn" style="margin-top:6px"></p>
+  <button class="main" id="fb" data-t="save" style="width:100%;margin-top:16px"></button><p id="fm" role="status" style="margin-top:10px"></p></form></div>
+</div>
+</main>
+<div id="toast" role="status" hidden><span></span><button id="undo" data-t="undo"></button></div>
+<script>{
+const API="https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
+const APP="https://taxicheck.eu/q/fuhr-c7392bd3/";
+const T={de:{period:"Zeitraum",pending:"Wartet auf Freigabe",drivers:"Fahrer",add:"Fahrer hinzufügen",invhow:"Schicken Sie dem Fahrer diesen Text. Sobald er sich anmeldet, erscheint er hier und Sie geben ihn frei.",copy:"Text kopieren",copied:"Kopiert",nocopy:"Bitte Text markieren und kopieren",close:"Schließen",back:"← Alle Fahrer",acc:"Angenommen",fdone:"Durchgeführt laut Uber Fleet (Ihre Angabe)",fstart:"Uber-Quote aus der Nachricht am Montag, %",save:"Speichern",saved:"Gespeichert",undo:"Rückgängig",
+own:"Die Quoten sind unsere eigene Berechnung und können von der offiziellen Zahl von Uber abweichen.",
+invite:(c)=>`Bitte die Quoten-App öffnen:\n${APP}#f=${c}\n\nFirmencode: ${c}\n\n1. Häkchen bei der Einwilligung setzen.\n2. Mit Telegram anmelden (dort, wo die Octopy-Nachrichten ankommen).\n3. Auf die Freigabe warten.\n4. Jeden Tag „Durchgeführt“ aus Uber Driver eintragen, montags die Uber-Quote.`,
+cur:"Diese Woche",wk:n=>n+". Woche",month:"Gesamter Monat",sum:(n,b,m)=>`${n} Fahrer · ${b} unter 50 %`+(m?` · ${m} ohne Angabe`:""),of:(d,a)=>`${d} von ${a} durchgeführt`,only:a=>`${a} angenommen · Durchgeführt nicht eingetragen`,nod:"Keine Daten in diesem Zeitraum",mon:u=>"Uber am Montag: "+u,part:(n,m)=>`Vollständige Daten nur für ${n} von ${m} Wochen`,totl:q=>"Gesamtquote: "+q,stand:d=>"Stand der Angenommenen: "+d,oldw:"Die App des Fahrers wurde seit über 24 Stunden nicht geöffnet. Neue Aufträge fehlen, die Quote kann schlechter sein.",
+st:{ok:"gut",near:"knapp",bad:"unter 50 %",low:"kritisch",none:"keine Angabe",stale:"Daten alt",nou:"Uber-Quote fehlt",part:"unvollständig"},view:"Ansehen",del:"Löschen",allow:"Freigeben",deny:"Ablehnen",gone:n=>`Gelöschte Fahrer (${n})`,restore:"Zurückholen",deleted:n=>n+" gelöscht",empty:"Noch keine Fahrer.",
+upd:d=>"Aktualisiert "+d+" · automatisch jede Minute",last:d=>"App zuletzt geöffnet: "+d,old:"seit über 24 Stunden nicht geöffnet",week:d=>"Woche ab "+d+", 04:00",gdel:n=>`${n} Octopy-Nachrichten wurden im Chat gelöscht`,drv:n=>"Angabe des Fahrers: "+n,none2:"Der Fahrer hat noch nichts eingetragen",
+tot:"Gesamtquote",tw:"Diese Woche",skip:(n,w)=>`Er kann noch ${n} auslassen – ${w} bleibt über 50 %.`,run:(n,w)=>`${n} nacheinander ohne Ausfall, dann ist ${w} sicher über 50 %.`,g:"die Gesamtquote",w:"die Woche",never:"Über 50 % ist gesamt diese Woche nicht mehr erreichbar.",nos:"Uber-Quote vom Montag fehlt noch.",noa:"Noch keine Aufträge in dieser Woche.",nd:"Durchgeführte Fahrten fehlen noch.",many:"Mehr durchgeführt als angenommen – bitte prüfen.",form:(u,p)=>`(${u} Uber am Montag + ${p} diese Woche) : 2`,
+bad:"Der Link ist ungültig oder abgeschaltet. Bitte den vollständigen Link öffnen.",net:"Keine Verbindung. Neuer Versuch in einer Minute.",num:"Bitte nur Zahlen eintragen (Quote 0 bis 100).",fail:"Nicht gespeichert. Bitte noch einmal versuchen."},
+ru:{period:"Период",pending:"Ждут разрешения",drivers:"Водители",add:"Добавить водителя",invhow:"Отправьте водителю этот текст. Когда он войдёт, появится здесь, и вы его пустите.",copy:"Скопировать текст",copied:"Скопировано",nocopy:"Выделите текст и скопируйте",close:"Закрыть",back:"← Все водители",acc:"Принято",fdone:"Выполнено по Uber Fleet (вписываете вы)",fstart:"Квота Uber из сообщения в понедельник, %",save:"Сохранить",saved:"Сохранено",undo:"Вернуть",
+own:"Квоты – наш собственный расчёт, они могут отличаться от официальной цифры Uber.",invite:null,
+cur:"Эта неделя",wk:n=>n+"-я неделя",month:"Весь месяц",sum:(n,b,m)=>`Водителей: ${n} · ниже 50 %: ${b}`+(m?` · без данных: ${m}`:""),of:(d,a)=>`выполнено ${d} из ${a}`,only:a=>`принято ${a} · выполненные не вписаны`,nod:"За этот период данных нет",mon:u=>"Uber в понедельник: "+u,part:(n,m)=>`Полные данные только за ${n} из ${m} недель`,totl:q=>"Общая квота: "+q,stand:d=>"Принятые по состоянию на "+d,oldw:"Водитель не открывал приложение больше суток. Новых заказов здесь нет, квота может быть хуже.",
+st:{ok:"хорошо",near:"на грани",bad:"ниже 50 %",low:"опасно",none:"нет данных",stale:"данные старые",nou:"нет квоты Uber",part:"неполно"},view:"Посмотреть",del:"Удалить",allow:"Пустить",deny:"Отклонить",gone:n=>`Удалённые водители (${n})`,restore:"Вернуть",deleted:n=>n+": удалён",empty:"Водителей пока нет.",
+upd:d=>"Обновлено "+d+" · само раз в минуту",last:d=>"Приложение открывал: "+d,old:"не открывал больше суток",week:d=>"Неделя с "+d+", 04:00",gdel:n=>`Стёрто сообщений Octopy в чате: ${n}`,drv:n=>"Водитель вписал: "+n,none2:"Водитель пока ничего не вписал",
+tot:"Общая квота",tw:"Эта неделя",skip:(n,w)=>`Можно ещё не выполнить: ${n} – ${w} останется выше 50 %.`,run:(n,w)=>`Подряд без отмен: ${n} – и ${w} будет надёжно выше 50 %.`,g:"общая квота",w:"неделя",never:"Общая квота на этой неделе выше 50 % уже не станет.",nos:"Квота Uber за понедельник не вписана.",noa:"На этой неделе заказов ещё нет.",nd:"Выполненные не вписаны.",many:"Выполнено больше, чем принято – проверьте.",form:(u,p)=>`(${u} Uber в понедельник + ${p} эта неделя) : 2`,
+bad:"Ссылка неверная или отключена. Откройте полную ссылку.",net:"Нет связи. Повтор через минуту.",num:"Впишите только числа (квота от 0 до 100).",fail:"Не сохранилось. Попробуйте ещё раз."}};
+T.ru.invite=T.de.invite;
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),two=n=>String(n).padStart(2,"0");
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+let lang=T[get("tqf_lang")]?get("tqf_lang"):"de",data=null,per="cur",open=null,busy=0,timer,seq=0;const L=()=>T[lang];
+let CODE="",KEY="";try{[CODE="",KEY=""]=decodeURIComponent(location.hash.slice(1)).split(":")}catch{}
+const ymd=d=>`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`,day=(s,n=0)=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c+n)};
+const thisWeek=()=>{const d=new Date(Date.now()-4*36e5);return ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7))};
+const dm=d=>two(d.getDate())+"."+two(d.getMonth()+1)+".",when=d=>dm(d)+" "+two(d.getHours())+":"+two(d.getMinutes());
+const N=v=>v===""||v==null||isNaN(Number(v))?null:Number(v),fmt=p=>p.toLocaleString(lang,{maximumFractionDigits:1})+"\u00a0%";
+const arr=j=>{try{const x=typeof j==="string"?JSON.parse(j||"[]"):j||[];return Array.isArray(x)?x:[]}catch{return[]}};
+const isoWk=w=>/^\d{4}-\d{2}-\d{2}$/.test(w)?w:w&&!isNaN(new Date(w))?ymd(new Date(w)):"";
+// Wochen eines Fahrers; ohne Verlauf vom Server nur die zuletzt gemeldete Woche
+function weeks(d){const m={};(d.weeks||[]).forEach(w=>m[isoWk(w.week)]={acc:N(w.acc)||0,done:N(w.done),boss:N(w.doneBoss),start:N(w.start)??N(w.startDrv),per:arr(w.per)});
+ const k=isoWk(d.week);if(k)m[k]={acc:Math.max(N(d.accepted)||0,N(d.maxAcc)||0),raw:N(d.accepted)||0,done:N(d.done),boss:N(d.doneBoss),start:N(d.start)??N(d.startDrv),per:arr(d.maxPer).length?arr(d.maxPer):arr(d.per)};
+ for(const x of Object.values(m))x.eff=x.boss??x.done;return m}
+const cls=p=>p===null?"none":p<51.5?"bad":p<53?"near":"ok",word=(c,p)=>c==="bad"&&p>=50?L().st.low:L().st[c];
+// Woche = Montag im laufenden Monat
+function monthWeeks(){const c=thisWeek(),m=c.slice(0,7),o=[];let d=day(m+"-01");while(d.getDay()!==1)d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);for(;ymd(d)<=c;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7))o.push(ymd(d));return o}
+function stat(d,p){const m=weeks(d);if(p!=="month"){const w=m[p==="cur"?thisWeek():p];if(!w)return{a:0,d:null,p:null,none:1};const bad=w.eff!==null&&w.eff>w.acc;return{a:w.acc,d:w.eff,start:w.start,many:bad&&w.acc>0,diff:w.boss!==null&&w.done!==null&&w.boss!==w.done?w.done:null,p:w.acc&&w.eff!==null&&!bad?w.eff/w.acc*100:null,none:!w.acc&&w.eff===null}}
+ let a=0,dn=0,miss=0,any=0;const mw=monthWeeks();mw.forEach(k=>{const w=m[k];if(!w||!w.acc){miss++;return}any=1;if(w.eff===null||w.eff>w.acc){miss++;return}a+=w.acc;dn+=w.eff});return{a,d:a?dn:null,p:a?dn/a*100:null,miss,all:mw.length,none:!any}}
+const old=d=>!d.at||Date.now()-new Date(d.at)>864e5,rank={none:-1,ok:0,near:1,bad:2};
+const view=(d,p)=>{const s=stat(d,p);let c=cls(s.p),lab=null,q=null;if(s.p!==null){if(p==="cur"){if(s.start!=null){q=(s.start+s.p)/2;if(rank[cls(q)]>rank[c])c=cls(q)}if(c==="ok"&&old(d)){c="near";lab="stale"}else if(c==="ok"&&q===null){c="near";lab="nou"}}else if(p==="month"&&s.miss&&c==="ok"){c="near";lab="part"}}
+ const low=q===null?s.p:Math.min(s.p??999,q);return{...s,c,q,low:s.p===null?null:low,lab}};
+async function post(b){const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({code:CODE,key:KEY,...b})});return r.json()}
+const err=m=>{$("err").textContent=m||"";$("err").hidden=!m};
+async function load(){if(!CODE||!KEY)return err(L().bad);const n=++seq;let r;try{r=await post({type:"fleet_list"})}catch{if(n===seq)err(L().net);return}if(n!==seq)return;
+ if(!r.ok){data=null;$("home").hidden=$("one").hidden=true;return err(L().bad)}err("");data=r;data.at=new Date();render()}
+function advice(a,d,g,w){if(g<=0)return"";if(d/a>=g-1e-9)return L().skip(Math.floor(d/g-a+1e-9),w);return g>=1?L().never:L().run(Math.ceil((g*a-d)/(1-g)-1e-9),w)}
+const box=(c,b,s,f)=>`<div class="box ${c}"><b>${b}</b>${s}${f?`<div class="dim" style="margin-top:6px">${f}</div>`:""}</div>`;
+function boxes(w,o){const t=L(),adv=(...x)=>o?"":advice(...x),cap=c=>o&&c==="ok"?"near":c;if(!w||!w.acc)return box("none",t.tw,t.noa);if(w.eff===null)return box("none",t.tw,t.nd);if(w.eff>w.acc)return box("bad",t.tw,t.many);const p=w.eff/w.acc*100,u=w.start,q=u===null?null:(u+p)/2;let c=cls(p);if(c==="ok"&&q!==null&&q<51.5)c="near";
+ return(q===null?box("none",t.tot,t.nos):box(cap(cls(q)),`${t.tot}: ${fmt(q)}`,adv(w.acc,w.eff,(103-u)/100,t.g),t.form(fmt(u),fmt(p))))+box(cap(c),`${t.tw}: ${t.of(w.eff,w.acc)} = ${fmt(p)}`,adv(w.acc,w.eff,.515,t.w))}
+function render(){const t=L();document.documentElement.lang=lang;$("lang").value=lang;document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t[e.dataset.t]);if(!data)return;
+ $("firm").textContent=data.name||"";const ok=data.drivers.filter(d=>d.status==="ok"),pe=data.drivers.filter(d=>d.status==="pending"),go=data.drivers.filter(d=>d.status!=="ok"&&d.status!=="pending"),D=open&&ok.find(d=>d.id===open);if(open&&!D)open=null;
+ $("home").hidden=!!D;$("one").hidden=!D;const hist=data.drivers.some(d=>d.weeks),mw=hist?monthWeeks():[],c=thisWeek();if(!hist)per="cur";if(per!=="cur"&&per!=="month"&&!mw.includes(per))per="cur";
+ const btn=(k,n,s)=>`<button data-per="${k}" aria-pressed="${k===per}">${n}<small>${s}</small></button>`,rg=k=>dm(day(k))+"–"+dm(day(k,6));
+ $("per").innerHTML=mw.filter(k=>k!==c).map((k,i)=>btn(k,t.wk(i+1),rg(k))).join("")+btn("cur",t.cur,rg(c))+(hist?btn("month",t.month,mw.length?dm(day(mw[0]))+"–"+dm(day(c,6)):""):"");
+ const R=ok.map(d=>({d,v:view(d,per)})).sort((a,b)=>(a.v.low??999)-(b.v.low??999));$("sum").textContent=t.sum(R.length,R.filter(r=>r.v.low!==null&&r.v.low<50).length,R.filter(r=>r.v.p===null).length);
+ $("list").innerHTML=R.map(({d,v})=>{const w=d.at?new Date(d.at):null,stale=old(d),del=(N(d.maxAcc)||0)-(N(d.accepted)||0);
+  return`<div class="row ${v.c}"><strong>${esc(d.name||"—")}</strong><span class="pct">${v.p===null?"–":fmt(v.p)}</span><span class="dim">${v.many?t.many:v.none?t.nod:v.d===null?(per==="month"?t.nd:t.only(v.a)):t.of(v.d,v.a)}${per==="cur"&&!v.none?"<br>"+t.mon(v.start==null?"–":fmt(v.start))+(v.q!==null?"<br>"+t.totl(fmt(v.q)):""):""}${v.miss&&!v.none?"<br>"+t.part(v.all-v.miss,v.all):""}</span>${v.diff!=null?`<span class="warn wide">${t.drv(v.diff)}</span>`:""}<span class="st">${v.lab?t.st[v.lab]:word(v.c,v.low)}</span>${per==="cur"&&stale?`<span class="warn wide">${w?t.last(when(w))+" – ":""}${t.old}</span>`:""}${per==="cur"&&isoWk(d.week)===c&&del>0?`<span class="warn wide">${t.gdel(del)}</span>`:""}<div class="act"><button data-view="${esc(d.id)}">${t.view}</button><button class="del" data-set="blocked" data-id="${esc(d.id)}">${t.del}</button></div></div>`}).join("")||`<p class="dim">${t.empty}</p>`;
+ $("pend").hidden=!pe.length;$("plist").innerHTML=pe.map(d=>`<div class="row"><strong>${esc(d.name||"—")}</strong><span class="dim">${d.username?"@"+esc(d.username):""}</span><div class="act"><button class="main" data-set="ok" data-id="${esc(d.id)}">${t.allow}</button><button class="del" data-set="blocked" data-id="${esc(d.id)}">${t.deny}</button></div></div>`).join("");
+ $("gone").hidden=!go.length;$("gsum").textContent=t.gone(go.length);$("glist").innerHTML=go.map(d=>`<div class="row"><strong>${esc(d.name||"—")}</strong><button data-set="ok" data-id="${esc(d.id)}">${t.restore}</button></div>`).join("");
+ $("invt").textContent=t.invite(CODE);$("upd").textContent=t.upd(when(data.at));if(D)one(D)}
+function one(d){const t=L(),w=weeks(d)[thisWeek()]||null,del=w&&w.raw!=null?w.acc-w.raw:0;$("on").textContent=d.name||"—";$("ow").textContent=t.week(dm(day(thisWeek())));$("oa").textContent=w?w.acc:0;
+ $("od").innerHTML=(w?w.per:[]).map(([k,n])=>{const x=day(String(k));return`<li>${x.toLocaleDateString(lang,{weekday:"short"})} ${dm(x)}: ${Number(n)||0}</li>`}).join("");$("odel").textContent=del>0?t.gdel(del):"";$("ob").innerHTML=boxes(w,old(d));$("ost").textContent=d.at?t.stand(when(new Date(d.at))):"";$("oold").textContent=w&&w.acc&&old(d)?t.oldw:"";
+ $("fdn").textContent=w&&w.done!==null?t.drv(w.done):t.none2;const sd=isoWk(d.week)===thisWeek()?N(d.startDrv):null;$("fsn").textContent=sd!==null?t.drv(fmt(sd)):"";
+ if($("of").dataset.id!==d.id+thisWeek()){$("of").dataset.id=d.id+thisWeek();$("of").dataset.wk=thisWeek();const own=isoWk(d.week)===thisWeek();$("fd").value=own?N(d.doneBoss)??"":"";$("fs").value=own?N(d.start)??"":"";$("fm").textContent=""}}
+async function setSt(id,st){const d=data.drivers.find(x=>x.id===id),was=d&&d.status;if(!d||busy)return;busy=1;let r;try{r=await post({type:"fleet_set",tg_id:id,status:st})}catch{}busy=0;if(!r||!r.ok)return err(L().fail);d.status=st;render();
+ if(st==="blocked"&&was==="ok"){$("toast").firstElementChild.textContent=L().deleted(d.name||"—");$("undo").onclick=async()=>{$("toast").hidden=true;while(busy)await new Promise(r=>setTimeout(r,100));setSt(id,"ok")};$("toast").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,8000)}load()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const D=b.dataset;if(D.per){per=D.per;render()}else if(D.view){open=D.view;$("of").dataset.id="";render();scrollTo(0,0)}else if(D.set)setSt(D.id,D.set)});
+$("back").onclick=()=>{open=null;render();scrollTo(0,0)};$("add").onclick=()=>$("inv").hidden=false;$("invx").onclick=()=>$("inv").hidden=true;
+$("copy").onclick=async()=>{let m="copied";try{await navigator.clipboard.writeText($("invt").textContent)}catch{m="nocopy"}$("copy").textContent=L()[m];setTimeout(()=>$("copy").textContent=L().copy,2500)};
+$("of").onsubmit=async e=>{e.preventDefault();const id=open,wk=$("of").dataset.wk;if(wk!==thisWeek())return render();const a=$("fd").value.trim(),b=$("fs").value.trim().replace(",",".").replace("%","").trim();if((a&&!/^\d{1,4}$/.test(a))||(b&&!(/^\d+(\.\d+)?$/.test(b)&&+b<=100)))return $("fm").textContent=L().num;
+ $("fb").disabled=true;let ok=false;try{const x=await post({type:"fleet_done",tg_id:id,week:wk,done:a}),y=await post({type:"fleet_start",tg_id:id,week:wk,start:b});ok=x.ok&&y.ok}catch{}$("fb").disabled=false;if(open===id)$("fm").textContent=ok?L().saved:L().fail;if(ok)load()};
+$("lang").onchange=e=>{lang=e.target.value;put("tqf_lang",lang);render()};addEventListener("hashchange",()=>location.reload());
+render();load();setInterval(()=>{if(!document.hidden)load()},6e4);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+}</script></body></html>

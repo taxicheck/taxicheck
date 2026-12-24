@@ -110,12 +110,18 @@
       <ul id="days"></ul>
     </div>
     <div class="card">
-      <label for="in-done" data-t="done_label"></label>
+      <div id="result2" class="result" hidden></div>
+      <div id="result" class="result" style="margin-top:10px"></div>
+      <label for="in-done" data-t="done_label" style="margin-top:14px;display:block"></label>
       <input id="in-done" type="number" inputmode="numeric" min="0" data-ph="done_ph">
-      <div id="result" class="result"></div>
+      <label for="in-start" data-t="start_label" style="margin-top:12px"></label>
+      <input id="in-start" type="text" inputmode="decimal" data-ph="start_ph">
+      <div id="wed-box" hidden><label for="in-wed" data-t="wed_label" style="margin-top:12px"></label>
+      <input id="in-wed" type="number" inputmode="numeric" min="0" data-ph="done_ph"></div>
+      <details id="det" style="margin-top:10px"><summary class="small" data-t="details" style="cursor:pointer"></summary>
+        <div id="result-more" style="margin-top:8px"></div>
+      </details>
       <details id="more" style="margin-top:10px"><summary class="small" data-t="more" style="cursor:pointer"></summary>
-        <label for="in-start" data-t="start_label" style="margin-top:10px"></label>
-        <input id="in-start" type="text" inputmode="decimal" data-ph="start_ph">
         <button id="btn-hist" class="secondary" data-t="hist_btn" style="margin-top:10px"></button>
       </details>
     </div>
@@ -137,9 +143,9 @@
       <button id="btn-logout" class="secondary" data-t="logout"></button>
     </div>
     <p class="small" style="margin-top:14px" data-t="intro3"></p>
-    <p class="small" style="opacity:.6">v14.12e</p>
+    <p class="small" style="opacity:.6">v24.12f</p>
   </section>
 </div>
-<script src="app.js?v=1412e"></script>
+<script src="app.js?v=2412f"></script>
 </body>
 </html>

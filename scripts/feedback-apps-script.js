@@ -113,7 +113,7 @@ function sh_(name, head) {
 }
 const fleetsSh_ = () => sh_("Фирмы", ["Код", "Название", "Ключ владельца", "Владелец TG", "Создано"]);
 const driversSh_ = () => sh_("Водители", ["TG ID", "Фирма", "Имя", "Username", "Статус", "Согласие", "Создано"]);
-const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено", "Максимум по дням", "Квота Uber %", "Выполнено (шеф)"]);
+const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено", "Максимум по дням", "Квота Uber %", "Выполнено (шеф)", "Старт квоты Uber %", "Старт (водитель) %"]);
 const fleetOff_ = (code) => P.getProperty("FOFF_" + String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "")) === "1";
 function rows_(s) { const n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, s.getLastColumn()).getValues(); }
 function fleet_(code) {
@@ -191,6 +191,7 @@ function report_(b) {
   const week = clean_(b.week, 20).replace(/^'/, ""), acc = Math.max(0, Math.min(5000, Number(b.accepted) || 0));
   let done = b.done === "" || b.done == null ? "" : Math.max(0, Math.min(5000, Number(b.done) || 0));
   const per = perMap_(b.per || []);
+  const sn = b.start === "" || b.start == null ? NaN : Number(String(b.start).replace(",", "."));   // квота Uber за понедельник, которую вписал водитель (столбец L)
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const s = quotasSh_(), q = quotaRow_(s, id, f.code, week);
@@ -203,6 +204,9 @@ function report_(b) {
       s.getRange(q.row, 4, 1, 5).setValues([[acc, done, perJ, new Date(), maxJ]]);
     } else {
       s.appendRow([id, f.code, "'" + week, acc, done, perJ, new Date(), maxJ, "", ""]);
+    }
+    if ((sn >= 0 && sn <= 100) || (b.start === "" && q && q.v[11] !== "" && q.v[11] != null)) {   // пусто = водитель стёр; старые страницы поле не присылают
+      const q2 = q || quotaRow_(s, id, f.code, week); if (q2) s.getRange(q2.row, 12).setValue(b.start === "" ? "" : sn);
     }
   } finally { lock.releaseLock(); }
   if (isOwn && b.stats && typeof b.stats === "object") { try { stats_(week, b.stats); } catch (x) { console.error(x); } }
@@ -250,6 +254,14 @@ function fleetStart_(b) {                       // квота Uber на нача
   } finally { lock.releaseLock(); }
   return { ok: true };
 }
+function fleetWeeks_(qs, id, code) {            // история водителя по неделям (последние 10) для панели шефа
+  const by = {};
+  qs.forEach((q) => { if (String(q[0]) === String(id)) by[wk_(q[2])] = q; });   // последняя строка недели — действующая
+  return Object.keys(by).filter((w) => /^\d{4}-\d{2}-\d{2}$/.test(w)).sort().slice(-10).map((w) => {
+    const q = by[w], m = weekMax_(qs, id, code, w), v = (i) => q.length > i && q[i] !== "" && q[i] != null ? Number(q[i]) : "";
+    return { week: w, acc: Math.max(sum_(m), Number(q[3]) || 0), done: v(4), doneBoss: v(9), start: v(10), startDrv: v(11), per: perArr_(m) };
+  });
+}
 function fleetRows_(code) {
   const ds = rows_(driversSh_()).filter((r) => r[1] === code), qs = rows_(quotasSh_()).filter((r) => r[1] === code);
   return ds.map((r) => {
@@ -261,7 +273,7 @@ function fleetRows_(code) {
     return { id: String(r[0]), name: r[2], username: r[3], status: r[4], consent: !!r[5],
       week: mine ? wk_(mine[2]) : "", accepted: mine ? mine[3] : null, done: mine ? mine[4] : null, per: mine ? mine[5] : "",
       maxPer: mine ? JSON.stringify(perArr_(max)) : "", maxAcc: mine ? Math.max(sum_(max), Number(mine[3]) || 0) : null,
-      uber: mine && mine.length > 8 ? mine[8] : "", doneBoss: mine && mine.length > 9 ? mine[9] : "", start: mine && mine.length > 10 ? mine[10] : "", prevAcc: prevAcc, at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
+      uber: mine && mine.length > 8 ? mine[8] : "", doneBoss: mine && mine.length > 9 ? mine[9] : "", start: mine && mine.length > 10 ? mine[10] : "", startDrv: mine && mine.length > 11 ? mine[11] : "", weeks: fleetWeeks_(qs, r[0], code), prevAcc: prevAcc, at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
   });
 }
 function fleetList_(b) {
