@@ -112,7 +112,7 @@ function sh_(name, head) {
   return s;
 }
 const fleetsSh_ = () => sh_("Фирмы", ["Код", "Название", "Ключ владельца", "Владелец TG", "Создано"]);
-const driversSh_ = () => sh_("Водители", ["TG ID", "Фирма", "Имя", "Username", "Статус", "Согласие", "Создано"]);
+const driversSh_ = () => sh_("Водители", ["TG ID", "Фирма", "Имя", "Username", "Статус", "Согласие", "Создано", "Последний вход"]);
 const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено", "Максимум по дням", "Квота Uber %", "Выполнено (шеф)", "Старт квоты Uber %", "Старт (водитель) %"]);
 const fleetOff_ = (code) => P.getProperty("FOFF_" + String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "")) === "1";
 function rows_(s) { const n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, s.getLastColumn()).getValues(); }
@@ -149,13 +149,14 @@ function fleetJoin_(b, id) {
   try {
     const d = driver_(id, f.code);
     if (d) {
+      try { const ds = driversSh_(); if (ds.getRange(1, 8).getValue() === "") ds.getRange(1, 8).setValue("Последний вход"); ds.getRange(d.row, 8).setValue(new Date()); } catch (e) { console.error(e); }   // вход водителя фирмы (лист «Доступ» для фирм не используется)
       if (d.status === "blocked") attempt_("fb" + id, "Заблокированный водитель фирмы «" + f.name + "» пытался войти\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—") + "\nTelegram ID: " + id, clean_(b.name, 80), id, f.code);
       return { status: d.status, fleet: f.name };
     }
     driversSh_().appendRow([id, f.code, clean_(b.name, 80), clean_(b.username, 40), "pending", b.consent ? new Date() : "", new Date()]);
   } finally { lock.releaseLock(); }
-  if (f.owner) send_(f.owner, "Новый водитель просит доступ к «" + f.name + "»\nИмя: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—"),
-    { reply_markup: { inline_keyboard: [[{ text: "✅ Пустить", callback_data: "fok:" + f.code + ":" + id }, { text: "⛔ Заблокировать", callback_data: "fno:" + f.code + ":" + id }]] } });
+  if (f.owner) send_(f.owner, "Neuer Fahrer möchte Zugang zu „" + f.name + "“\nName: " + (clean_(b.name, 80) || "—") + "\nUsername: " + (b.username ? "@" + clean_(b.username, 40) : "—"),   // шефу — по-немецки
+    { reply_markup: { inline_keyboard: [[{ text: "✅ Freigeben", callback_data: "fok:" + f.code + ":" + id }, { text: "⛔ Sperren", callback_data: "fno:" + f.code + ":" + id }]] } });
   return { status: "pending", fleet: f.name };
 }
 function fleetSetDriver_(code, id, st) {
@@ -689,8 +690,8 @@ function tg_(u) {
       const f = fleet_(cp[1]);
       if (!f || String(c.from.id) !== f.owner) return;
       const done = fleetSetDriver_(f.code, cp[2], cp[0] === "fok" ? "ok" : "blocked");
-      api_("answerCallbackQuery", { callback_query_id: c.id, text: done ? "Готово" : "Не найдено" });
-      api_("editMessageReplyMarkup", { chat_id: c.message.chat.id, message_id: c.message.message_id, reply_markup: { inline_keyboard: [[{ text: cp[0] === "fok" ? "✅ Пущен" : "⛔ Заблокирован", callback_data: "x" }]] } });
+      api_("answerCallbackQuery", { callback_query_id: c.id, text: done ? "Erledigt" : "Nicht gefunden" });
+      api_("editMessageReplyMarkup", { chat_id: c.message.chat.id, message_id: c.message.message_id, reply_markup: { inline_keyboard: [[{ text: cp[0] === "fok" ? "✅ Freigegeben" : "⛔ Gesperrt", callback_data: "x" }]] } });
       return;
     }
     if (String(c.from.id) !== owner) return;
@@ -771,8 +772,8 @@ function tg_(u) {
   }
   if (m.text.indexOf("/boss ") === 0) {
     const pr = m.text.slice(6).trim().split("-"), f = fleet_(pr[0]);
-    if (f && pr[1] === String(f.key)) { fleetsSh_().getRange(f.row, 4).setValue(chat); send_(chat, "Готово: запросы водителей фирмы «" + f.name + "» будут приходить сюда."); }
-    else send_(chat, "Код не подошёл.");
+    if (f && pr[1] === String(f.key)) { fleetsSh_().getRange(f.row, 4).setValue(chat); send_(chat, "Fertig: Anfragen neuer Fahrer von „" + f.name + "“ kommen ab jetzt hierher."); }
+    else send_(chat, "Der Code passt nicht.");
     return;
   }
   if (m.text.indexOf("/start nav_") === 0) { navBotLogin_(m, navNonce_(m.text.slice(11).trim())); return; }
