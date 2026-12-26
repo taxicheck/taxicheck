@@ -812,7 +812,7 @@ function salamSet_(off) {
   fs.getRange(f.row, 3).setValue(off ? "OFF-" + key : key);
   fs.getRange(f.row, 4).setValue(off ? "" : SALAM_.owner);
   const st = off ? "blocked" : "ok", ds = driversSh_(), dr = rows_(ds);
-  for (let i = 0; i < dr.length; i++) if (dr[i][1] === SALAM_.code && SALAM_.ids.indexOf(String(dr[i][0])) >= 0 && !(String(dr[i][0]) === "8765949234" && !off)) ds.getRange(i + 2, 5).setValue(st);
+  for (let i = 0; i < dr.length; i++) if (dr[i][1] === SALAM_.code && SALAM_.ids.indexOf(String(dr[i][0])) >= 0) ds.getRange(i + 2, 5).setValue(st);
   const as = accSheet_(), ar = rows_(as);
   for (let i = 0; i < ar.length; i++) if (SALAM_.ids.indexOf(String(ar[i][0])) >= 0) as.getRange(i + 2, 6).setValue(st);
   return "ok";
