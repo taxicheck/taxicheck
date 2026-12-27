@@ -354,7 +354,22 @@ async function refresh() {
   }
 }
 
-const WEEK_FIELDS = [["in-res", "_r"], ["in-wed", "_w"], ["in-wres", "_wr"]];
+const WEEK_FIELDS = [["in-wed", "_w"]];
+// Zähler: nach jeder Reservierung einmal „+“. Bis Mittwoch 17 Uhr läuft _wr mit, danach bleibt der Stand von selbst stehen.
+function resTap(delta) {
+  const now = new Date(), ws = weekStart(now), k = weekKey(ws), was = resOf(ws), n = Math.max(0, was + delta), wr = intOr(LS.get(k + "_wr"));
+  if (now < wed17Of(ws)) LS.set(k + "_wr", String(n));
+  else if (wr !== null) { if (n < wr) LS.set(k + "_wr", String(n)); }
+  else if (was === 0) LS.set(k + "_wr", "0");          // bis Mittwoch keine gezählt
+  LS.set(k + "_r", String(n));
+  if (lastReport && lastReport.since.getTime() !== ws.getTime()) { renderRes(ws); refresh(); return; }   // Seite war über Montag 04:00 offen
+  renderRes(ws); calc();
+}
+function renderRes(ws) {
+  const wr = intOr(LS.get(weekKey(ws) + "_wr"));
+  $("res-n").textContent = resOf(ws);
+  $("res-wed").textContent = wr !== null && new Date() >= wed17Of(ws) ? t("res_wed", { n: wr }) : "";
+}
 function renderReport(r) {
   const fmtDay = new Intl.DateTimeFormat(lang, { weekday: "short", day: "2-digit", month: "2-digit" });
   const fmtTime = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -380,6 +395,7 @@ function renderReport(r) {
     else el.value = LS.get(wk + suf) || "";
     el.dataset.wk = wk;
   }
+  renderRes(r.since);
   $("wed-box").hidden = new Date() < wed17Of(r.since);   // Stand Mittwoch 17:00: für alle Fahrer
   calc();
 }
@@ -561,6 +577,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (m && m[1] === ymd(ws)) for (const [suf, v] of [["", m[2]], ["_s", m[3]]]) if (v && !LS.get(weekKey(ws) + suf)) LS.set(weekKey(ws) + suf, v);
     if (m) history.replaceState(null, "", location.pathname + location.search);
   } catch {}
+  $("btn-res-plus").onclick = () => resTap(1);
+  $("btn-res-minus").onclick = () => resTap(-1);
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
   try {
     const pf = (new URLSearchParams(location.search).get("f") || (location.hash.match(/[#&]f=([^&]+)/) || [])[1] || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
