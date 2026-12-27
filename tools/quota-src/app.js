@@ -7,6 +7,7 @@ const API_HASH = "__API_HASH__";
 // Seiten /q/niko-… (u. ä.) lesen den REBUPRO-Bot statt Octopy – gleiche Regel: jede Nachricht = ein angenommener Auftrag
 const REBU = /\/q\/(niko|rebu)-/.test(location.pathname);
 const KIRI = /\/q\/kirill-/.test(location.pathname);   // Uber-Fenster nur Inhaber + Kirill (Salam unberührt)
+const FUHR = /\/q\/fuhr-/.test(location.pathname);     // Fahrer der Firmen
 const BOT = REBU ? "REBUPROBOT" : "octopy_de_bot";
 const BOT_NAME = REBU ? "REBUPRO" : "Octopy";
 const ACCESS_URL = "https://script.google.com/macros/s/AKfycbyNZMyH5wZ6bfYBWSS2fMqQX2I8mugu4t9ZHB3BMFZBDE8nLOzMoZKzqrl_OvayQ9bH1w/exec";
@@ -50,6 +51,10 @@ function weekStart(now = new Date()) {
   const m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow, 4, 0, 0, 0);
   return m;
 }
+// Reservierungen (Uber Reserve) kommen nicht über Octopy: der Fahrer trägt sie ein. „Durchgeführt“ aus Uber Driver enthält sie schon.
+// _r = ganze Woche, _wr = bis Mittwoch 17 Uhr; angenommen = Octopy + Reservierungen
+const intOr = (v) => { const n = parseInt(v, 10); return isNaN(n) || n < 0 ? null : n; };
+const resOf = (since) => Math.max(intOr(LS.get(weekKey(since) + "_r")) || 0, intOr(LS.get(weekKey(since) + "_wr")) || 0);
 const weekKey = (ws) => `tq_done_${ws.getFullYear()}-${ws.getMonth() + 1}-${ws.getDate()}`;
 
 // ---------- UI helpers ----------
@@ -177,7 +182,7 @@ async function finishLogin() {
 }
 
 // Tageskey: ab der Woche 21.12.2026 nach Ortszeit; ältere Wochen behalten UTC-Keys (sonst zählt der Server Tagesmaxima doppelt)
-const LOCAL_KEYS_FROM = new Date(2026, 11, 21, 4, 0, 0);
+const LOCAL_KEYS_FROM = FUHR ? new Date(2099, 0, 1, 4, 0, 0) : new Date(2026, 11, 21, 4, 0, 0);   // Firmen-Fahrer: weiter UTC-Keys
 const dayKey = (d, weekSince) => (weekSince >= LOCAL_KEYS_FROM ? ymd(d) : d.toISOString().slice(0, 10));
 async function countAccepted(since) {
   const entity = await client.getEntity(BOT);
@@ -235,7 +240,24 @@ async function countUberWin() {
   return { cut, all, times: all.filter((d) => d < cut), older };   // neueste zuerst
 }
 // durchgeführt im Fenster: volle Wochen exakt, angeschnittene Wochen anteilig nach angenommenen (dann „≈“)
-function uberWinCalc(w) {
+// Reservierungen haben keine Uhrzeit: gleichmäßig verteilt – vor/nach Mi 17:00 getrennt, wenn _wr eingetragen ist, sonst über die Woche (dann „≈“)
+function withRes(w) {
+  const all = w.all.slice(), guess = new Set(), now = Date.now();
+  const spread = (n, a, b) => { for (let i = 0; i < n; i++) all.push(new Date(a + (b - a) * (i + 0.5) / n)); };
+  if (all.length) {
+    const first = weekStart(all[all.length - 1]);
+    for (let s = weekStart(); s >= first; s = new Date(s.getFullYear(), s.getMonth(), s.getDate() - 7, 4, 0, 0, 0)) {
+      const n = resOf(s); if (!n) continue;
+      const wed = wed17Of(s).getTime(), end = Math.min(now, new Date(s.getFullYear(), s.getMonth(), s.getDate() + 7, 4, 0, 0, 0).getTime()), wr = intOr(LS.get(weekKey(s) + "_wr"));
+      if (wr !== null && end > wed) { spread(wr, s.getTime(), wed); spread(n - wr, wed, end); }
+      else { spread(n, s.getTime(), end); guess.add(s.getTime()); }
+    }
+    all.sort((a, b) => b - a);
+  }
+  return { cut: w.cut, older: w.older, all, times: all.filter((d) => d < w.cut), guess };
+}
+function uberWinCalc(raw) {
+  const w = raw && withRes(raw);
   if (!w || w.times.length < 200) return null;
   const win = w.times.slice(0, 200), from = win[199];
   const dv = (since, suf = "") => { const v = LS.get(weekKey(since) + suf); return v === null || v === "" ? null : Number(v); };
@@ -251,7 +273,7 @@ function uberWinCalc(w) {
     const winBefore = wk.all.filter((d) => inWin(d) && d < wed).length, winAfter = wk.all.filter((d) => inWin(d) && d >= wed).length;
     const isCutWeek = wk.since.getTime() === weekStart(w.cut).getTime();
     if (isCutWeek) {   // Woche mit dem Stichtag: nur bis Mi 17:00
-      if (wedD !== null && winBefore === accWed) { done += wedD; continue; }
+      if (wedD !== null && winBefore === accWed) { done += wedD; if (w.guess.has(wk.since.getTime())) approx = true; continue; }
       if (wedD !== null && accWed) { done += wedD * winBefore / accWed; approx = true; continue; }
       if (tot === null || !accAll) return { need: true };
       done += tot * winBefore / accAll; approx = true; continue;   // (Octopy zählt die ganze Woche; anteilig)
@@ -260,7 +282,7 @@ function uberWinCalc(w) {
     if (wk.inWin === accAll && (w.older || from > wk.since)) { done += tot; continue; }
     if (wedD !== null && accWed && accAll > accWed) {
       done += (tot - wedD) * winAfter / (accAll - accWed) + wedD * winBefore / accWed; approx = !(winAfter === accAll - accWed && winBefore === 0) || approx;
-      if (winBefore) approx = true; continue;
+      if (winBefore || w.guess.has(wk.since.getTime())) approx = true; continue;
     }
     done += tot * wk.inWin / accAll; approx = true;
   }
@@ -274,22 +296,32 @@ function renderHist() {
   const fd = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }), nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   $("hist-body").innerHTML = histWeeks.map((w, i) => {
     const v = LS.get(weekKey(w.since)) || "";
-    const pct = !w.total || !w.complete ? t("no_octopy") : v !== "" ? nf.format(100 * Number(v) / w.total) + " %" : "–";
-    return `<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><div style="flex:1"><b>${fd.format(w.since)}–${fd.format(new Date(w.until.getTime() - 864e5))}</b><br><span class="small">${t("accepted_label")}: ${w.total}</span></div><input data-hw="${i}" type="number" inputmode="numeric" min="0" style="width:90px" placeholder="${t("hist_done")}" value="${v}"><b style="width:64px;text-align:right">${pct}</b></div>`;
+    const rv = LS.get(weekKey(w.since) + "_r") || "", acc = w.total + resOf(w.since);
+    const pct = !w.total || !w.complete ? t("no_octopy") : v !== "" ? nf.format(100 * Number(v) / acc) + " %" : "–";
+    return `<div style="margin:14px 0"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1"><b>${fd.format(w.since)}–${fd.format(new Date(w.until.getTime() - 864e5))}</b><br><span class="small">${t("accepted_label")}: ${w.total}</span></div><b>${pct}</b></div>`
+      + `<div class="row" style="margin-top:6px"><label style="flex:1;margin:0">${t("hist_done")}<input data-hw="${i}" type="number" inputmode="numeric" min="0" value="${v}"></label><label style="flex:1;margin:0">${t("hist_res")}<input data-hr="${i}" type="number" inputmode="numeric" min="0" value="${rv}"></label></div></div>`;
   }).join("");
   let a = 0, d = 0, ok = true;
   let n = 0, miss = 0;
-  histWeeks.forEach((w) => { if (!w.total || !w.complete) { miss++; return; } const v = LS.get(weekKey(w.since)); if (v === null || v === "") ok = false; else { a += w.total; d += Number(v); n++; } });
+  histWeeks.forEach((w) => { if (!w.total || !w.complete) { miss++; return; } const v = LS.get(weekKey(w.since)); if (v === null || v === "") ok = false; else { a += w.total + resOf(w.since); d += Number(v); n++; } });
   $("hist-sum").innerHTML = (ok && a ? `<b>${t("hist_sum", { n })}: ${nf.format(100 * d / a)} %</b> (${t("of", { d, a })})` : t("hist_need")) + (miss ? `<br><span class="small">${t("hist_miss", { n: miss })}</span>` : "");
   $("hist-body").querySelectorAll("input[data-hw]").forEach((inp) => inp.onchange = () => {
-    const w = histWeeks[+inp.dataset.hw]; LS.set(weekKey(w.since), inp.value.trim()); renderHist(); sendHist(w);
+    const w = histWeeks[+inp.dataset.hw]; LS.set(weekKey(w.since), inp.value.trim()); renderHist(); sendHist(w); calc();
   });
+  $("hist-body").querySelectorAll("input[data-hr]").forEach((inp) => inp.onchange = () => {
+    const w = histWeeks[+inp.dataset.hr]; LS.set(weekKey(w.since) + "_r", inp.value.trim()); renderHist(); sendHist(w); calc();
+  });
+}
+// Reservierungen und Mittwochsstand: nie eingetragen = nicht mitschicken (sonst löscht ein zweites Gerät den Wert), gelöscht = ""
+function addRes(body, since) {
+  for (const [k, suf] of [["res", "_r"], ["wed", "_w"], ["wres", "_wr"]]) { const v = LS.get(weekKey(since) + suf); if (v !== null) body[k] = intOr(v) ?? ""; }
+  return body;
 }
 function sendHist(w) {                       // nur der Inhaber schickt Vorwochen an den Server (Fahrer-Seiten bleiben unberührt)
   if (!isOwner || !me || !w.complete) return;   // unvollständige Woche (Octopy erst später verbunden) nicht an den Server
   const v = LS.get(weekKey(w.since)) || "";
   const body = { type: "report", tg_id: String(me.id), fleet: "OWNER", week: ymd(w.since), accepted: w.total, done: v === "" ? "" : Number(v), per: [...w.per.entries()].sort() };
-  fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).catch(() => {});
+  fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(addRes(body, w.since)) }).catch(() => {});
 }
 async function showHist() {
   err(""); $("btn-hist").disabled = true; $("status").textContent = t("loading");
@@ -322,6 +354,7 @@ async function refresh() {
   }
 }
 
+const WEEK_FIELDS = [["in-res", "_r"], ["in-wed", "_w"], ["in-wres", "_wr"]];
 function renderReport(r) {
   const fmtDay = new Intl.DateTimeFormat(lang, { weekday: "short", day: "2-digit", month: "2-digit" });
   const fmtTime = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -341,8 +374,13 @@ function renderReport(r) {
   const saved = LS.get(wk);
   if (saved !== null && $("in-done").value === "") $("in-done").value = saved;
   { const ss = LS.get(wk + "_s"); if (ss !== null && $("in-start").value === "") $("in-start").value = ss; }
-  { const showW = (isOwner || KIRI) && new Date() >= wed17Of(r.since); $("wed-box").hidden = !showW;
-    if ($("in-wed").dataset.wk !== wk) { $("in-wed").value = LS.get(wk + "_w") || ""; $("in-wed").dataset.wk = wk; } }
+  for (const [id, suf] of WEEK_FIELDS) {
+    const el = $(id); if (el.dataset.wk === wk) continue;
+    if (el.dataset.wk === undefined && el.value !== "") LS.set(wk + suf, el.value.trim());   // schon vor dem ersten Laden eingetippt
+    else el.value = LS.get(wk + suf) || "";
+    el.dataset.wk = wk;
+  }
+  $("wed-box").hidden = new Date() < wed17Of(r.since);   // Stand Mittwoch 17:00: für alle Fahrer
   calc();
 }
 
@@ -354,7 +392,9 @@ function sendReport() {
   reportTimer = setTimeout(() => {
     const d = parseInt($("in-done").value, 10), ws = lastReport.since;
     const body = { type: "report", tg_id: String(me.id), fleet, week: `${ws.getFullYear()}-${String(ws.getMonth() + 1).padStart(2, "0")}-${String(ws.getDate()).padStart(2, "0")}`,
-      accepted: lastReport.total, done: isNaN(d) ? "" : d, per: lastReport.perDay };
+      accepted: lastReport.total, done: isNaN(d) ? "" : d, per: lastReport.perDay,
+      start: $("in-start").value.trim().replace(",", ".").replace("%", "") };
+    addRes(body, ws);
     if (isOwner && fleet === "OWNER") body.stats = Object.assign({}, STATS, { updated: new Date().toISOString() });
     fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).catch(() => {});
   }, 1500);
@@ -375,10 +415,11 @@ function calc() {
   // Gewicht des Starts = angenommene Aufträge der Vorwoche (laut Octopy); ohne Vorwoche: 150.
   const st = parseFloat(sv), hasSt = sv !== "" && !isNaN(st) && st >= 0 && st <= 100;
   b2.hidden = false;
-  const doneN = parseInt($("in-done").value, 10), accN = lastReport.total;
+  const doneN = parseInt($("in-done").value, 10), resN = resOf(lastReport.since), accN = lastReport.total + resN;
+  $("acc-res").textContent = resN ? t("with_res", { r: resN, a: accN }) : "";
   let q0 = null;
   const r1 = (v) => Math.round(v * 10) / 10;
-  STATS = { week: ymd(lastReport.since), accepted: accN, done: isNaN(doneN) ? null : doneN, uber_monday: hasSt ? st : null };
+  STATS = { week: ymd(lastReport.since), accepted: accN, done: isNaN(doneN) ? null : doneN, uber_monday: hasSt ? st : null, reservations: resN };
   if (!hasSt) {
     b2.className = "result warn";
     b2.innerHTML = `<b>${t("enter_uber_monday")}</b>`;
@@ -415,7 +456,7 @@ function calc() {
   // Block 2: nur diese Woche – echte Zahlen, keine Annahmen
   if (isNaN(done)) { box.className = "result"; box.textContent = t("enter_done"); return; }
   LS.set(weekKey(lastReport.since), String(done));
-  const acc = lastReport.total;
+  const acc = accN;
   if (acc === 0) { box.className = "result"; box.textContent = t("no_orders"); return; }
   // Ziel „über 50 %“; intern 51,5 %, weil unser Zählstand ~1 Punkt über Ubers Zahl liegt (bleibt unsichtbar, nur etwas vorsichtiger)
   const S = 0.515, x = done / S - acc;
@@ -430,15 +471,16 @@ function calc() {
 
   // Nur zur Information (unter „Подробнее“): Schätzungen über Vorwochen – nicht bestätigt
   const dv = (w) => { const v = LS.get(weekKey(w.since)); return v === null || v === "" ? null : Number(v); };
+  const wa = (w) => w.total + resOf(w.since);   // angenommen der Vorwoche mit Reservierungen
   const info = [];
   const w1 = prevWeeks && prevWeeks[0], w2 = prevWeeks && prevWeeks[1];
-  if (w1 && w1.total > 0 && dv(w1) !== null) info.push(t("info_monday", { p: pc(done + dv(w1), acc + w1.total) }));
-  if (w1 && w2 && w1.total > 0 && w2.total > 0 && dv(w1) !== null && dv(w2) !== null) info.push(t("info_3w", { p: pc(done + dv(w1) + dv(w2), acc + w1.total + w2.total) }));
+  if (w1 && w1.total > 0 && dv(w1) !== null) info.push(t("info_monday", { p: pc(done + dv(w1), acc + wa(w1)) }));
+  if (w1 && w2 && w1.total > 0 && w2.total > 0 && dv(w1) !== null && dv(w2) !== null) info.push(t("info_3w", { p: pc(done + dv(w1) + dv(w2), acc + wa(w1) + wa(w2)) }));
   if (prevWeeks === null) info.push(t("prev_fail"));
   // Nur für den Inhaber: zweite Logik zum Vergleich (2 volle Wochen = Vorwoche + diese Woche)
-  if (isOwner && w1 && w1.total > 0 && dv(w1) !== null && acc > 0) STATS.claude_2w_pct = r1(100 * (done + dv(w1)) / (acc + w1.total));
+  if (isOwner && w1 && w1.total > 0 && dv(w1) !== null && acc > 0) STATS.claude_2w_pct = r1(100 * (done + dv(w1)) / (acc + wa(w1)));
   if (isOwner && w1 && w1.total > 0 && dv(w1) !== null && !b2.hidden && acc > 0)
-    b2.innerHTML += `<br><span class="small">${t("claude_2w", { p: pc(done + dv(w1), acc + w1.total), d: done + dv(w1), a: acc + w1.total })}</span>`;
+    b2.innerHTML += `<br><span class="small">${t("claude_2w", { p: pc(done + dv(w1), acc + wa(w1)), d: done + dv(w1), a: acc + wa(w1) })}</span>`;
   if (isOwner || KIRI) {
     const u = uberWinCalc(uberWin), fdt = new Intl.DateTimeFormat(lang, { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     let line = "";
@@ -454,7 +496,8 @@ let fleetName = "", isOwner = false;
 let reportTimer = null;
 async function checkAccess() {
   if (!me) me = await client.getMe();
-  const body = { type: "access", tg_id: String(me.id), name: [me.firstName, me.lastName].filter(Boolean).join(" "), username: me.username || "", fleet: LS.get("tq_fleet") || "", consent: LS.get("tq_consent") === "1" };
+  const body = { type: "access", tg_id: String(me.id), name: [me.firstName, me.lastName].filter(Boolean).join(" "), username: me.username || "", fleet: LS.get("tq_fleet") || "", consent: LS.get("tq_consent") === "1", lang };
+  if (!LAB) body.page = location.pathname;   // für den Knopf in der Mittwochs-Erinnerung
   const r = await fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
   const j = await r.json();
   fleetName = j.fleet || ""; isOwner = !!j.owner;
@@ -511,7 +554,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-back").onclick = () => { LS.del("tq_pending"); LS.del("tq_session"); location.reload(); };
   $("in-done").oninput = calc;
   $("in-start").oninput = calc;
-  $("in-wed").oninput = () => { if (lastReport) LS.set(weekKey(lastReport.since) + "_w", $("in-wed").value.trim()); calc(); };
+  for (const [id, suf] of WEEK_FIELDS) $(id).oninput = () => { if (lastReport) LS.set(weekKey(lastReport.since) + suf, $(id).value.trim()); calc(); };
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
   try {
     const pf = (new URLSearchParams(location.search).get("f") || (location.hash.match(/[#&]f=([^&]+)/) || [])[1] || "").toUpperCase().replace(/[^A-Z0-9]/g, "");

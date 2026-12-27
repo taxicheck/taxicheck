@@ -1,3 +1,6 @@
+// Сборка: npm i telegram@2.26.21 buffer process os-browserify path-browserify util events esbuild; app.js и i18n.js положить в src/,
+// __API_HASH__ заменить значением из действующего public/q/*/app.js. С этой версией telegram сборка совпадает байт в байт.
+// fleet.html здесь — следующая версия панели шефа; public/q/fleet обновлять только после обновления сервера (нужен fleet_res).
 import * as esbuild from "esbuild";
 await esbuild.build({
   entryPoints: ["src/app.js"], bundle: true, minify: true, format: "iife", target: ["es2020"],

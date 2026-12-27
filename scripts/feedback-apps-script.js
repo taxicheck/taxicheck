@@ -113,7 +113,17 @@ function sh_(name, head) {
 }
 const fleetsSh_ = () => sh_("Фирмы", ["Код", "Название", "Ключ владельца", "Владелец TG", "Создано"]);
 const driversSh_ = () => sh_("Водители", ["TG ID", "Фирма", "Имя", "Username", "Статус", "Согласие", "Создано", "Последний вход"]);
-const quotasSh_ = () => sh_("Квоты", ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено", "Максимум по дням", "Квота Uber %", "Выполнено (шеф)", "Старт квоты Uber %", "Старт (водитель) %"]);
+const QUOTA_HEAD = ["TG ID", "Фирма", "Неделя", "Принято", "Выполнено", "По дням", "Обновлено", "Максимум по дням", "Квота Uber %", "Выполнено (шеф)", "Старт квоты Uber %", "Старт (водитель) %",
+  "Резервации", "Выполнено к ср 17:00", "Резервации к ср 17:00", "Резервации (шеф)"];   // M–P; «Принято» (D) — только Octopy, резервации прибавляются при расчёте
+const quotasSh_ = () => sh_("Квоты", QUOTA_HEAD);
+function quotaHead_(s) {                       // подписать новые столбцы в уже существующем листе
+  const g = s.getRange(1, 1, 1, QUOTA_HEAD.length), h = g.getValues()[0];
+  if (h.some((x) => x === "")) g.setValues([h.map((x, i) => x === "" ? QUOTA_HEAD[i] : x)]);
+}
+function resOf_(q) {                           // резервации за неделю: цифра шефа главнее; у водителя — не меньше, чем было к среде
+  const n = (i) => q.length > i && q[i] !== "" && q[i] != null ? Number(q[i]) || 0 : null, boss = n(15);
+  return boss !== null ? boss : Math.max(n(12) || 0, n(14) || 0);
+}
 const fleetOff_ = (code) => P.getProperty("FOFF_" + String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "")) === "1";
 function rows_(s) { const n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, s.getLastColumn()).getValues(); }
 function fleet_(code) {
@@ -209,6 +219,18 @@ function report_(b) {
     if ((sn >= 0 && sn <= 100) || (b.start === "" && q && q.v[11] !== "" && q.v[11] != null)) {   // пусто = водитель стёр; старые страницы поле не присылают
       const q2 = q || quotaRow_(s, id, f.code, week); if (q2) s.getRange(q2.row, 12).setValue(b.start === "" ? "" : sn);
     }
+    const ex = [b.res, b.wed, b.wres];         // резервации, выполнено и резервации к среде 17:00: поля нет = не трогать, "" = водитель стёр
+    if (ex.some((x) => x !== undefined && x !== null)) {
+      const q3 = quotaRow_(s, id, f.code, week);
+      if (q3) {
+        quotaHead_(s);
+        s.getRange(q3.row, 13, 1, 3).setValues([ex.map((x, i) => {
+          const was = q3.v.length > 12 + i && q3.v[12 + i] != null ? q3.v[12 + i] : "";
+          if (x === undefined || x === null) return was;
+          return x === "" ? "" : isNaN(Number(x)) ? was : Math.max(0, Math.min(5000, Math.round(Number(x))));
+        })]);
+      }
+    }
   } finally { lock.releaseLock(); }
   if (isOwn && b.stats && typeof b.stats === "object") { try { stats_(week, b.stats); } catch (x) { console.error(x); } }
   return { ok: true };
@@ -255,12 +277,26 @@ function fleetStart_(b) {                       // квота Uber на нача
   } finally { lock.releaseLock(); }
   return { ok: true };
 }
+function fleetRes_(b) {                         // резервации, которые шеф вписывает сам (столбец P) — главнее цифры водителя
+  const f = fleetAuth_(b);
+  if (!f) return { ok: false };
+  const id = String(b.tg_id || "").replace(/\D/g, ""), week = String(b.week || "").replace(/[^\d-]/g, "").slice(0, 10);
+  const v = b.res === "" || b.res == null ? "" : Math.max(0, Math.min(5000, Math.round(Number(b.res) || 0)));
+  if (!id || !week || !driver_(id, f.code)) return { ok: false };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const s = quotasSh_(), q = quotaRow_(s, id, f.code, week); quotaHead_(s);
+    if (q) s.getRange(q.row, 16).setValue(v);
+    else if (v !== "") s.appendRow([id, f.code, "'" + week, "", "", "", new Date(), "", "", "", "", "", "", "", "", v]);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
 function fleetWeeks_(qs, id, code) {            // история водителя по неделям (последние 10) для панели шефа
   const by = {};
   qs.forEach((q) => { if (String(q[0]) === String(id)) by[wk_(q[2])] = q; });   // последняя строка недели — действующая
   return Object.keys(by).filter((w) => /^\d{4}-\d{2}-\d{2}$/.test(w)).sort().slice(-10).map((w) => {
     const q = by[w], m = weekMax_(qs, id, code, w), v = (i) => q.length > i && q[i] !== "" && q[i] != null ? Number(q[i]) : "";
-    return { week: w, acc: Math.max(sum_(m), Number(q[3]) || 0), done: v(4), doneBoss: v(9), start: v(10), startDrv: v(11), per: perArr_(m) };
+    return { week: w, acc: Math.max(sum_(m), Number(q[3]) || 0), done: v(4), doneBoss: v(9), start: v(10), startDrv: v(11), res: v(12), wed: v(13), wres: v(14), resBoss: v(15), per: perArr_(m) };
   });
 }
 function fleetRows_(code) {
@@ -270,11 +306,13 @@ function fleetRows_(code) {
     const max = mine ? weekMax_(qs, r[0], code, wk_(mine[2])) : {};
     let prevAcc = 0;                            // принятые за прошлую неделю — вес стартовой квоты
     if (mine) { const d = new Date(wk_(mine[2]) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 7); const pw = d.toISOString().slice(0, 10);
-      prevAcc = sum_(weekMax_(qs, r[0], code, pw)); qs.forEach((q) => { if (String(q[0]) === String(r[0]) && wk_(q[2]) === pw) prevAcc = Math.max(prevAcc, Number(q[3]) || 0); }); }
+      prevAcc = sum_(weekMax_(qs, r[0], code, pw)); qs.forEach((q) => { if (String(q[0]) === String(r[0]) && wk_(q[2]) === pw) prevAcc = Math.max(prevAcc, Number(q[3]) || 0); });
+      const pq = qs.filter((q) => String(q[0]) === String(r[0]) && wk_(q[2]) === pw).pop(); if (pq) prevAcc += resOf_(pq); }
+    const x = (i) => mine && mine.length > i && mine[i] != null ? mine[i] : "";
     return { id: String(r[0]), name: r[2], username: r[3], status: r[4], consent: !!r[5],
       week: mine ? wk_(mine[2]) : "", accepted: mine ? mine[3] : null, done: mine ? mine[4] : null, per: mine ? mine[5] : "",
       maxPer: mine ? JSON.stringify(perArr_(max)) : "", maxAcc: mine ? Math.max(sum_(max), Number(mine[3]) || 0) : null,
-      uber: mine && mine.length > 8 ? mine[8] : "", doneBoss: mine && mine.length > 9 ? mine[9] : "", start: mine && mine.length > 10 ? mine[10] : "", startDrv: mine && mine.length > 11 ? mine[11] : "", weeks: fleetWeeks_(qs, r[0], code), prevAcc: prevAcc, at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
+      uber: mine && mine.length > 8 ? mine[8] : "", doneBoss: mine && mine.length > 9 ? mine[9] : "", start: mine && mine.length > 10 ? mine[10] : "", startDrv: mine && mine.length > 11 ? mine[11] : "", res: x(12), wed: x(13), wres: x(14), resBoss: x(15), resAll: mine ? resOf_(mine) : 0, weeks: fleetWeeks_(qs, r[0], code), prevAcc: prevAcc, at: mine && mine[6] instanceof Date ? mine[6].toISOString() : "" };
   });
 }
 function fleetList_(b) {
@@ -295,11 +333,11 @@ function fleetDigest() {
     if (!ds.length) continue;
     let out = "📊 Tagesübersicht " + x[1] + " (Woche ab " + wk.split("-").reverse().join(".") + ")\n";
     for (const d of ds) {
-      const cur = d.week === wk && d.accepted !== "" && d.accepted != null;
+      const cur = d.week === wk && ((d.accepted !== "" && d.accepted != null) || d.resAll > 0);
       let line = "\n• " + (d.name || "—") + ": ";
       if (!cur) { line += "keine Daten diese Woche – App öffnen lassen"; out += line; continue; }
-      const acc = Number(d.maxAcc) || Number(d.accepted) || 0, dd = d.doneBoss !== "" && d.doneBoss != null ? d.doneBoss : d.done, done = dd === "" || dd == null ? null : Number(dd);
-      line += "angenommen " + acc + (done == null ? ", durchgeführt nicht eingetragen" : ", durchgeführt " + done + ", Quote " + (acc ? Math.round(1000 * done / acc) / 10 : 0) + " %");
+      const acc = (Number(d.maxAcc) || Number(d.accepted) || 0) + d.resAll, dd = d.doneBoss !== "" && d.doneBoss != null ? d.doneBoss : d.done, done = dd === "" || dd == null ? null : Number(dd);
+      line += "angenommen " + acc + (d.resAll ? " (davon " + d.resAll + (d.resAll === 1 ? " Reservierung)" : " Reservierungen)") : "") + (done == null ? ", durchgeführt nicht eingetragen" : ", durchgeführt " + done + ", Quote " + (acc ? Math.round(1000 * done / acc) / 10 : 0) + " %");
       if (done != null && acc && 2 * done < acc) line += " ⚠️ unter 50 %";
       if (Number(d.maxAcc) > Number(d.accepted)) line += " ⚠️ " + (Number(d.maxAcc) - Number(d.accepted)) + " Octopy-Nachrichten gelöscht";
       if (!d.at || Date.now() - new Date(d.at).getTime() > 24 * 3600e3) line += " · App seit über 24 Std. nicht geöffnet";
@@ -313,6 +351,63 @@ function installFleetDigest() {                 // один раз запуст�
   ScriptApp.newTrigger("fleetDigest").timeBased().everyDays(1).atHour(20).create();
 }
 
+// ---- Напоминание каждую среду в 17:00 (Мюнхен): вписать выполненные и резервации
+// Telegram разрешает боту писать только тем, кто сам нажал «Старт» (ссылка 🔔 в приложении). Кому не дошло — владелец получает список.
+// Сначала только владелец и Кирилл; всем водителям и шефам — после wedForAll().
+const WED_T = {   // [сообщение, кнопка, ответ на «Старт»]
+  ru: ["🔔 Среда, 17:00 — впишите выполненные заказы и резервации.", "Открыть приложение", "✅ Готово: каждую среду в 17:00 бот напомнит вписать выполненные заказы и резервации."],
+  de: ["🔔 Mittwoch, 17 Uhr – bitte durchgeführte Fahrten und Reservierungen eintragen.", "App öffnen", "✅ Fertig: Jeden Mittwoch um 17 Uhr erinnert dich der Bot an durchgeführte Fahrten und Reservierungen."],
+  en: ["🔔 Wednesday, 5 pm – please enter your completed trips and reservations.", "Open the app", "✅ Done: every Wednesday at 5 pm the bot will remind you to enter completed trips and reservations."],
+  tr: ["🔔 Çarşamba 17:00 – tamamlanan yolculukları ve rezervasyonları gir.", "Uygulamayı aç", "✅ Tamam: bot her çarşamba 17:00'de hatırlatacak."],
+  ar: ["🔔 الأربعاء 17:00 – أدخل الرحلات المنجزة والحجوزات.", "افتح التطبيق", "✅ تم: سيذكّرك البوت كل أربعاء الساعة 17:00."],
+  uk: ["🔔 Середа, 17:00 — впишіть виконані замовлення та резервації.", "Відкрити застосунок", "✅ Готово: щосереди о 17:00 бот нагадає вписати виконані замовлення та резервації."],
+  ro: ["🔔 Miercuri, 17:00 – introdu cursele efectuate și rezervările.", "Deschide aplicația", "✅ Gata: botul îți va aminti în fiecare miercuri la 17:00."],
+  pl: ["🔔 Środa, 17:00 – wpisz wykonane przejazdy i rezerwacje.", "Otwórz aplikację", "✅ Gotowe: bot przypomni w każdą środę o 17:00."],
+  sq: ["🔔 E mërkurë, 17:00 – shkruaj udhëtimet e kryera dhe rezervimet.", "Hap aplikacionin", "✅ Gati: boti do të të kujtojë çdo të mërkurë në 17:00."],
+};
+const WED_URL = "https://taxicheck.eu", WED_KIRILL = "5877227998";
+function pageSave_(b) {                         // какую страницу и язык открывает водитель — для кнопки напоминания (только у кого доступ есть)
+  const id = String(b.tg_id || "").replace(/\D/g, "").slice(0, 20), pg = String(b.page || "").replace(/index\.html$/, ""), l = String(b.lang || "");
+  if (!id || !/^\/q\/[a-z0-9-]{1,40}\/$/.test(pg) || !WED_T[l]) return;
+  try { if (P.getProperty("PG_" + id) !== pg + "|" + l) P.setProperty("PG_" + id, pg + "|" + l); } catch (e) { console.error(e); }
+}
+function wedList_() {                           // [{id, name, page, lang}] без повторов
+  const all = P.getProperty("WED_ALL") === "1", owner = String(P.getProperty("OWNER_CHAT_ID") || ""), out = {};
+  const put = (id, name, page, lang) => { id = String(id); if (!id || out[id]) return; const p = String(P.getProperty("PG_" + id) || "").split("|"); out[id] = { id: id, name: name, page: p[0] || page, lang: p[1] || lang }; };
+  put(owner, "владелец", "/q/lab-ccb89aa5/", "ru");
+  const may = (id) => all || String(id) === WED_KIRILL, pg = (id, d) => String(id) === WED_KIRILL ? "/q/kirill-7f3a/" : d;
+  rows_(accSheet_()).forEach((r) => { if (r[5] === "ok" && may(r[0])) put(r[0], r[1], pg(r[0], "/q/driver-78d1/"), "ru"); });
+  rows_(driversSh_()).forEach((r) => { if (r[4] === "ok" && may(r[0]) && fleet_(r[1]) && !fleetOff_(r[1])) put(r[0], r[2], pg(r[0], "/q/fuhr-c7392bd3/"), String(r[0]) === WED_KIRILL ? "ru" : "de"); });
+  return Object.keys(out).map((k) => out[k]);
+}
+function wedSend_(x) {
+  const w = WED_T[x.lang] || WED_T.de;
+  try { const r = send_(x.id, w[0], { reply_markup: { inline_keyboard: [[{ text: w[1], url: WED_URL + x.page }]] } }); return !!r && r.getResponseCode() === 200; }
+  catch (e) { console.error(e); return false; }
+}
+function wedReminder() {
+  if (killed_()) return;
+  const owner = String(P.getProperty("OWNER_CHAT_ID") || ""), bad = [];
+  wedList_().forEach((x) => { if (!wedSend_(x)) bad.push(x.name || x.id); });
+  if (P.getProperty("WED_ALL") === "1") {       // шефам — коротко, по-немецки
+    const seen = {};
+    rows_(fleetsSh_()).forEach((f) => {
+      const o = String(f[3] || ""); if (!o || o === owner || seen[o] || fleetOff_(f[0])) return; seen[o] = 1;
+      const r = send_(o, "🔔 Mittwoch, 17 Uhr: Ihre Fahrer wurden erinnert, durchgeführte Fahrten und Reservierungen einzutragen.");
+      if (!r || r.getResponseCode() !== 200) bad.push("шеф " + f[1]);
+    });
+  }
+  if (bad.length && owner) send_(owner, "Напоминание не дошло: " + bad.join(", ") + ".\nИм нужно один раз открыть бота и нажать «Старт»: https://t.me/TaxiCheckEU_bot?start=quota");
+}
+function wedTest() { const o = wedList_()[0]; Logger.log("владельцу отправлено: " + (o ? wedSend_(o) : "нет владельца")); }   // проверка: письмо только владельцу
+function wedPreview() { Logger.log(JSON.stringify(wedList_(), null, 1)); }                                                     // кому уйдёт (ничего не отправляет)
+function wedForAll() { P.setProperty("WED_ALL", "1"); }        // после проверки: все водители и шефы
+function wedOnlyUs() { P.deleteProperty("WED_ALL"); }          // обратно: только владелец и Кирилл
+function installWedReminder() {                 // один раз запустить в редакторе. Google запускает неточно: между 17:00 и 17:30, но не раньше 17:00
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "wedReminder").forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("wedReminder").timeBased().onWeekDay(ScriptApp.WeekDay.WEDNESDAY).atHour(17).nearMinute(15).inTimezone("Europe/Berlin").create();
+}
+
 // ---- Сайт: список опубликованных
 // ---- Статистика владельца для ChatGPT: отдельная таблица, только цифры (без имён, Telegram ID, пассажиров, сессий)
 const STATS_ID = "1-kbUvTGgtxIpr3503Miazr9Z9f1qqfta_8BAfelocqM"; // «TaxiCheck — статистика (для ChatGPT)»
@@ -320,9 +415,10 @@ function stats_(week, st) {
   const n = (v) => (v === null || v === undefined || v === "" || isNaN(Number(v))) ? "" : Math.max(-100000, Math.min(100000, Number(v)));
   const sh = SpreadsheetApp.openById(STATS_ID).getSheets()[0];
   const row = [week, n(st.accepted), n(st.done), n(st.week_pct), n(st.week_can_skip), n(st.week_need), n(st.uber_monday),
-    n(st.total_pct), n(st.total_can_skip), n(st.total_need), n(st.claude_2w_pct), new Date()];
+    n(st.total_pct), n(st.total_can_skip), n(st.total_need), n(st.claude_2w_pct), new Date(), n(st.reservations)];   // «Принято» — уже вместе с резервациями
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
+  if (sh.getRange(1, 13).getValue() === "") sh.getRange(1, 13).setValue("Из них резервации");
   const last = sh.getLastRow();
   const weeks = last < 2 ? [] : sh.getRange(2, 1, last - 1, 1).getValues().map((r) => wk_(r[0]));
   const i = weeks.indexOf(week);
@@ -625,7 +721,7 @@ function doPost(e) {
   try { b = JSON.parse(e.postData.contents || "{}"); } catch (x) { return out_({ ok: false }); }
   if (b.update_id !== undefined) { try { tg_(b); } catch (x) { console.error(x); } return HtmlService.createHtmlOutput("ok"); } // HtmlService отвечает 200 без переадресации — иначе Telegram видит 302 и повторяет
   if (b.hp) return out_({ ok: true });                       // ловушка для ботов
-  if (b.type === "access") return out_(accRequest_(b));
+  if (b.type === "access") { const r = accRequest_(b); if (r.status === "ok") pageSave_(b); return out_(r); }
   if (b.type === "nav_login") return out_(navLogin_(b));
   if (b.type === "nav_check") return out_(navCheck_(b));
   if (b.type === "nav_start") return out_(navStart_(b));
@@ -639,6 +735,7 @@ function doPost(e) {
   if (b.type === "fleet_list") return out_(fleetList_(b));
   if (b.type === "fleet_uber") return out_(fleetUber_(b));
   if (b.type === "fleet_done") return out_(fleetDone_(b));
+  if (b.type === "fleet_res") return out_(fleetRes_(b));
   if (b.type === "fleet_start") return out_(fleetStart_(b));
   if (b.type === "fleet_set") { const f = fleetAuth_(b); return out_({ ok: !!f && fleetSetDriver_(f.code, String(b.tg_id), b.status === "ok" ? "ok" : "blocked") }); }
   if (!b.text || String(b.text).trim().length < 5) return out_({ ok: false, err: "short" });
@@ -777,6 +874,7 @@ function tg_(u) {
     return;
   }
   if (m.text.indexOf("/start nav_") === 0) { navBotLogin_(m, navNonce_(m.text.slice(11).trim())); return; }
+  if (m.text === "/start quota") { send_(chat, (WED_T[lc] || WED_T.en)[2]); return; }   // теперь бот может писать этому водителю
   if (m.text.indexOf("/start") === 0) { cache.put(key, JSON.stringify({ step: 0, lang: lang }), 3600); send_(chat, q.hi); return; }
 
   const st = JSON.parse(cache.get(key) || "null");

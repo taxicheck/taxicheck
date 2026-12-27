@@ -107,6 +107,7 @@
       <p class="small" id="week"></p>
       <label data-t="accepted_label"></label>
       <div class="big" id="accepted">–</div>
+      <p class="small" id="acc-res"></p>
       <ul id="days"></ul>
     </div>
     <div class="card">
@@ -114,14 +115,19 @@
       <div id="result" class="result" style="margin-top:10px"></div>
       <label for="in-done" data-t="done_label" style="margin-top:14px;display:block"></label>
       <input id="in-done" type="number" inputmode="numeric" min="0" data-ph="done_ph">
+      <label for="in-res" data-t="res_label" style="margin-top:12px"></label>
+      <input id="in-res" type="number" inputmode="numeric" min="0" data-ph="done_ph">
       <label for="in-start" data-t="start_label" style="margin-top:12px"></label>
       <input id="in-start" type="text" inputmode="decimal" data-ph="start_ph">
       <div id="wed-box" hidden><label for="in-wed" data-t="wed_label" style="margin-top:12px"></label>
-      <input id="in-wed" type="number" inputmode="numeric" min="0" data-ph="done_ph"></div>
+      <input id="in-wed" type="number" inputmode="numeric" min="0" data-ph="done_ph">
+      <label for="in-wres" data-t="wres_label" style="margin-top:12px"></label>
+      <input id="in-wres" type="number" inputmode="numeric" min="0" data-ph="done_ph"></div>
       <details id="det" style="margin-top:10px"><summary class="small" data-t="details" style="cursor:pointer"></summary>
         <div id="result-more" style="margin-top:8px"></div>
       </details>
       <details id="more" style="margin-top:10px"><summary class="small" data-t="more" style="cursor:pointer"></summary>
+        <p class="small" style="margin-top:10px"><a href="https://t.me/TaxiCheckEU_bot?start=quota" target="_blank" rel="noopener" style="color:var(--accent)" data-t="remind"></a></p>
         <button id="btn-hist" class="secondary" data-t="hist_btn" style="margin-top:10px"></button>
       </details>
     </div>
@@ -143,9 +149,9 @@
       <button id="btn-logout" class="secondary" data-t="logout"></button>
     </div>
     <p class="small" style="margin-top:14px" data-t="intro3"></p>
-    <p class="small" style="opacity:.6">v21.12u</p>
+    <p class="small" style="opacity:.6">v27.12r</p>
   </section>
 </div>
-<script src="app.js?v=2112u"></script>
+<script src="app.js?v=2712r"></script>
 </body>
 </html>
