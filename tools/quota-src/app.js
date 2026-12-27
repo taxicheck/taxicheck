@@ -555,6 +555,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("in-done").oninput = calc;
   $("in-start").oninput = calc;
   for (const [id, suf] of WEEK_FIELDS) $(id).oninput = () => { if (lastReport) LS.set(weekKey(lastReport.since) + suf, $(id).value.trim()); calc(); };
+  // Link #fill=<Montag>,<durchgeführt>,<Uber-Quote>: füllt nur leere Felder und nur in genau dieser Woche
+  try {
+    const m = location.hash.match(/[#&]fill=(\d{4}-\d{2}-\d{2}),(\d{0,4}),(\d{0,2}(?:\.\d)?)(?:&|$)/), ws = weekStart();
+    if (m && m[1] === ymd(ws)) for (const [suf, v] of [["", m[2]], ["_s", m[3]]]) if (v && !LS.get(weekKey(ws) + suf)) LS.set(weekKey(ws) + suf, v);
+    if (m) history.replaceState(null, "", location.pathname + location.search);
+  } catch {}
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
   try {
     const pf = (new URLSearchParams(location.search).get("f") || (location.hash.match(/[#&]f=([^&]+)/) || [])[1] || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
