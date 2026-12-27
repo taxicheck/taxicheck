@@ -903,7 +903,7 @@ function webhookInfo() {
 }
 
 // ---- Разовое отключение фирмы Салама (Q8DVAE) 22.12.2026 00:01, кроме Кирилла (5877227998). Вернуть: salamOn()
-const SALAM_ = { code: "Q8DVAE", owner: "8862920027", keep: "5877227998", ids: ["1126662379", "6369983362", "6376252047", "8765949234"] };
+const SALAM_ = { code: "Q8DVAE", owner: "8862920027", keep: "5877227998", ids: ["1126662379", "6369983362", "6376252047"] };
 function salamSet_(off) {
   const fs = fleetsSh_(), f = fleet_(SALAM_.code); if (!f) return "нет фирмы";
   const key = String(f.key).replace(/^OFF-/, "");
