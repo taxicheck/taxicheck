@@ -436,7 +436,21 @@ function calc() {
   let q0 = null;
   const r1 = (v) => Math.round(v * 10) / 10;
   STATS = { week: ymd(lastReport.since), accepted: accN, done: isNaN(doneN) ? null : doneN, uber_monday: hasSt ? st : null, reservations: resN };
-  if (!hasSt) {
+  const pw = prevWeeks && prevWeeks[0], pSince = pw && pw.since;
+  const pSt = pw ? parseFloat(LS.get(weekKey(pSince) + "_s")) : NaN, pDone = pw ? intOr(LS.get(weekKey(pSince))) : null;
+  if (!hasSt && isOwner && pw && pw.total > 0 && pw.complete && pSt >= 0 && pSt <= 100 && pDone !== null) {
+    // Ubers neue Zahl kommt erst im Lauf des Tages (oder später): bis dahin läuft die alte Rechnung mit Vorwoche + dieser Woche weiter
+    const blank = isNaN(doneN), a = pw.total + resOf(pSince) + (blank ? 0 : accN), d = pDone + (blank ? 0 : doneN), wp = 100 * d / a;
+    q0 = (pSt + wp) / 2;
+    const Tf = (2 * 51.5 - pSt) / 100;
+    let line = "";
+    if (blank) line = "";   // Block 2 bittet schon um „durchgeführt“
+    else if (Tf >= 1) line = t("total_noway");
+    else if (Tf > 0) { const x0 = d / Tf - a; line = x0 >= 0 ? t("total_skip", { n: Math.floor(x0) }) : t("total_need", { n: Math.ceil((Tf * a - d) / (1 - Tf)) }); }
+    STATS.total_pct = r1(q0); STATS.uber_carried = pSt;
+    b2.className = "result " + (q0 < 51.5 ? "bad" : q0 < 53 || (blank && accN > 0) ? "warn" : "ok");
+    b2.innerHTML = `<b>${t("total_line", { p: nf.format(q0) + " %" })}</b>` + (line ? `<br>${line}` : "") + `<br><span class="small">${t("carry_note", { s: nf.format(pSt), w: nf.format(wp) })}</span>`;
+  } else if (!hasSt) {
     b2.className = "result warn";
     b2.innerHTML = `<b>${t("enter_uber_monday")}</b>`;
   } else if (isNaN(doneN) && accN > 0) {
