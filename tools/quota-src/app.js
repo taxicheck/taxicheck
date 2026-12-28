@@ -610,6 +610,18 @@ function ownRender() {
   $("own-win").textContent = V.win ? t("o_check") + ": " + V.win : "";
 }
 
+// Einmalige Korrektur vertippter Felder auf Wunsch des Inhabers (28.12.); greift nur, solange genau der falsche Wert drinsteht
+function ownFix() {
+  if (!isOwner) return;
+  const k = weekKey(new Date(2026, 11, 28)), k7 = weekKey(new Date(2026, 11, 7));
+  if (!LS.get("tq_fix2812")) {
+    if (["", null, undefined, "51"].includes(LS.get(k + "_s"))) LS.set(k + "_s", "63");
+    if (LS.get(k) === "83") LS.set(k, "5");
+    if (LS.get(k7) === "35") LS.set(k7, "96");
+    LS.set("tq_fix2812", "1");
+  }
+}
+
 async function openMain() {
   err("");
   show("screen-loading");
@@ -621,6 +633,7 @@ async function openMain() {
   // Labor-Version: nur der Inhaber; alle anderen sehen „kein Zugang“ (Telegram-Konto bleibt angemeldet, nur diese Seite ist gesperrt)
   if (LAB && !isOwner) { show("screen-blocked"); const bp = document.querySelector("#screen-blocked p"); bp.removeAttribute("data-t"); bp.textContent = t("lab_only"); return; }
   show("screen-main");
+  ownFix();
   ownLayout();
   $("addfleet").hidden = !!LS.get("tq_fleet") || isOwner;
   $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");
