@@ -115,20 +115,14 @@
       <div id="result" class="result" style="margin-top:10px"></div>
       <label for="in-done" data-t="done_label" style="margin-top:14px;display:block"></label>
       <input id="in-done" type="number" inputmode="numeric" min="0" data-ph="done_ph">
-      <div id="res-box" style="background:#0c1626;border-radius:12px;padding:12px;margin-top:14px">
-        <b data-t="res_label" id="res-label"></b>
-        <div style="display:flex;gap:12px;align-items:center;margin-top:8px" dir="ltr">
-          <button id="btn-res-minus" class="secondary" type="button" aria-label="−1" style="width:52px;margin:0;font-size:24px;padding:8px">−</button>
-          <div id="res-n" class="big" role="status" aria-labelledby="res-label" style="flex:1;text-align:center;line-height:1.1">0</div>
-          <button id="btn-res-plus" type="button" aria-label="+1" style="width:110px;margin:0;font-size:34px;line-height:1;padding:14px">+</button>
-        </div>
-        <p class="small" data-t="res_hint" style="margin:8px 0 0"></p>
-        <p class="small" id="res-wed" style="margin:4px 0 0"></p>
-      </div>
+      <label for="in-res" data-t="res_label" style="margin-top:12px"></label>
+      <input id="in-res" type="number" inputmode="numeric" min="0" data-ph="done_ph">
       <label for="in-start" data-t="start_label" style="margin-top:12px"></label>
       <input id="in-start" type="text" inputmode="decimal" data-ph="start_ph">
       <div id="wed-box" hidden><label for="in-wed" data-t="wed_label" style="margin-top:12px"></label>
-      <input id="in-wed" type="number" inputmode="numeric" min="0" data-ph="done_ph"></div>
+      <input id="in-wed" type="number" inputmode="numeric" min="0" data-ph="done_ph">
+      <label for="in-wres" data-t="wres_label" style="margin-top:12px"></label>
+      <input id="in-wres" type="number" inputmode="numeric" min="0" data-ph="done_ph"></div>
       <details id="det" style="margin-top:10px"><summary class="small" data-t="details" style="cursor:pointer"></summary>
         <div id="result-more" style="margin-top:8px"></div>
       </details>
@@ -155,9 +149,9 @@
       <button id="btn-logout" class="secondary" data-t="logout"></button>
     </div>
     <p class="small" style="margin-top:14px" data-t="intro3"></p>
-    <p class="small" style="opacity:.6">v27.12t</p>
+    <p class="small" style="opacity:.6">v28.12b</p>
   </section>
 </div>
-<script src="app.js?v=2712t"></script>
+<script src="app.js?v=2812b"></script>
 </body>
 </html>

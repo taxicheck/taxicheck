@@ -354,22 +354,7 @@ async function refresh() {
   }
 }
 
-const WEEK_FIELDS = [["in-wed", "_w"]];
-// Zähler: nach jeder Reservierung einmal „+“. Bis Mittwoch 17 Uhr läuft _wr mit, danach bleibt der Stand von selbst stehen.
-function resTap(delta) {
-  const now = new Date(), ws = weekStart(now), k = weekKey(ws), was = resOf(ws), n = Math.max(0, was + delta), wr = intOr(LS.get(k + "_wr"));
-  if (now < wed17Of(ws)) LS.set(k + "_wr", String(n));
-  else if (wr !== null) { if (n < wr) LS.set(k + "_wr", String(n)); }
-  else if (was === 0) LS.set(k + "_wr", "0");          // bis Mittwoch keine gezählt
-  LS.set(k + "_r", String(n));
-  if (lastReport && lastReport.since.getTime() !== ws.getTime()) { renderRes(ws); refresh(); return; }   // Seite war über Montag 04:00 offen
-  renderRes(ws); calc();
-}
-function renderRes(ws) {
-  const wr = intOr(LS.get(weekKey(ws) + "_wr"));
-  $("res-n").textContent = resOf(ws);
-  $("res-wed").textContent = wr !== null && new Date() >= wed17Of(ws) ? t("res_wed", { n: wr }) : "";
-}
+const WEEK_FIELDS = [["in-res", "_r"], ["in-wed", "_w"], ["in-wres", "_wr"]];
 function renderReport(r) {
   const fmtDay = new Intl.DateTimeFormat(lang, { weekday: "short", day: "2-digit", month: "2-digit" });
   const fmtTime = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -395,7 +380,6 @@ function renderReport(r) {
     else el.value = LS.get(wk + suf) || "";
     el.dataset.wk = wk;
   }
-  renderRes(r.since);
   $("wed-box").hidden = new Date() < wed17Of(r.since);   // Stand Mittwoch 17:00: für alle Fahrer
   calc();
 }
@@ -444,8 +428,7 @@ function calc() {
     q0 = (pSt + wp) / 2;
     const Tf = (2 * 51.5 - pSt) / 100;
     let line = "";
-    if (blank) line = "";   // Block 2 bittet schon um „durchgeführt“
-    else if (Tf >= 1) line = t("total_noway");
+    if (Tf >= 1) line = t("total_noway");
     else if (Tf > 0) { const x0 = d / Tf - a; line = x0 >= 0 ? t("total_skip", { n: Math.floor(x0) }) : t("total_need", { n: Math.ceil((Tf * a - d) / (1 - Tf)) }); }
     STATS.total_pct = r1(q0); STATS.uber_carried = pSt;
     b2.className = "result " + (q0 < 51.5 ? "bad" : q0 < 53 || (blank && accN > 0) ? "warn" : "ok");
@@ -453,6 +436,10 @@ function calc() {
   } else if (!hasSt) {
     b2.className = "result warn";
     b2.innerHTML = `<b>${t("enter_uber_monday")}</b>`;
+  } else if (isOwner && isNaN(doneN) && accN > 0) {
+    q0 = st; STATS.total_pct = r1(st);
+    b2.className = "result " + (st < 51.5 ? "bad" : "warn");
+    b2.innerHTML = `<b>${t("total_line", { p: nf.format(st) + " %" })}</b><br><span class="small">${t("uber_monday_note")}</span>`;
   } else if (isNaN(doneN) && accN > 0) {
     // ohne „durchgeführt“ wäre die Gesamtquote nur der Start → könnte falsch beruhigen
     b2.className = "result warn";
@@ -484,7 +471,11 @@ function calc() {
   }
 
   // Block 2: nur diese Woche – echte Zahlen, keine Annahmen
-  if (isNaN(done)) { box.className = "result"; box.textContent = t("enter_done"); return; }
+  if (isNaN(done)) {
+    box.className = "result"; box.textContent = t("enter_done");
+    if (isOwner) box.innerHTML = `<b>${t("week_open", { a: accN })}</b>` + (pw && pw.total > 0 && pDone !== null ? `<br>${t("last_week", { d: pDone, a: pw.total + resOf(pSince), p: pc(pDone, pw.total + resOf(pSince)) })}` : "") + `<br><span class="small">${t("enter_done")}</span>`;
+    return;
+  }
   LS.set(weekKey(lastReport.since), String(done));
   const acc = accN;
   if (acc === 0) { box.className = "result"; box.textContent = t("no_orders"); return; }
@@ -584,15 +575,13 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-back").onclick = () => { LS.del("tq_pending"); LS.del("tq_session"); location.reload(); };
   $("in-done").oninput = calc;
   $("in-start").oninput = calc;
-  for (const [id, suf] of WEEK_FIELDS) $(id).oninput = () => { if (lastReport) LS.set(weekKey(lastReport.since) + suf, $(id).value.trim()); calc(); };
-  // Link #fill=<Montag>,<durchgeführt>,<Uber-Quote>: füllt nur leere Felder und nur in genau dieser Woche
-  try {
-    const m = location.hash.match(/[#&]fill=(\d{4}-\d{2}-\d{2}),(\d{0,4}),(\d{0,2}(?:\.\d)?)(?:&|$)/), ws = weekStart();
-    if (m && m[1] === ymd(ws)) for (const [suf, v] of [["", m[2]], ["_s", m[3]]]) if (v && !LS.get(weekKey(ws) + suf)) LS.set(weekKey(ws) + suf, v);
-    if (m) history.replaceState(null, "", location.pathname + location.search);
-  } catch {}
-  $("btn-res-plus").onclick = () => resTap(1);
-  $("btn-res-minus").onclick = () => resTap(-1);
+  for (const [id, suf] of WEEK_FIELDS) $(id).oninput = () => {
+    if (lastReport) {
+      const k = weekKey(lastReport.since); LS.set(k + suf, $(id).value.trim());
+      if (id === "in-res" && LS.get(k + "_wr") && new Date() < wed17Of(lastReport.since)) { LS.set(k + "_wr", ""); $("in-wres").value = ""; }   // Rest vom „+“-Zähler (27.12.) darf die Zahl nicht festhalten
+    }
+    calc();
+  };
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
   try {
     const pf = (new URLSearchParams(location.search).get("f") || (location.hash.match(/[#&]f=([^&]+)/) || [])[1] || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
