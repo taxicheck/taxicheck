@@ -402,7 +402,8 @@ function sendReport() {
 }
 
 let VIEW = {};   // nur Inhaber: Zahlen für die kompakte Ansicht
-function calc() { VIEW = {}; calcCore(); if (isOwner && lastReport) ownRender(); }
+const compact = () => isOwner || KIRI;   // neue Ansicht: Inhaber und Kirill (28.12.), sonst niemand
+function calc() { VIEW = {}; calcCore(); if (compact() && lastReport) ownRender(); }
 function calcCore() {
   sendReport();
   const box = $("result"), b2 = $("result2"), more = $("result-more");
@@ -425,7 +426,7 @@ function calcCore() {
   STATS = { week: ymd(lastReport.since), accepted: accN, done: isNaN(doneN) ? null : doneN, uber_monday: hasSt ? st : null, reservations: resN };
   const pw = prevWeeks && prevWeeks[0], pSince = pw && pw.since;
   const pSt = pw ? parseFloat(LS.get(weekKey(pSince) + "_s")) : NaN, pDone = pw ? intOr(LS.get(weekKey(pSince))) : null;
-  if (!hasSt && isOwner && pw && pw.total > 0 && pw.complete && pSt >= 0 && pSt <= 100 && pDone !== null) {
+  if (!hasSt && compact() && pw && pw.total > 0 && pw.complete && pSt >= 0 && pSt <= 100 && pDone !== null) {
     // Ubers neue Zahl kommt erst im Lauf des Tages (oder später): bis dahin läuft die alte Rechnung mit Vorwoche + dieser Woche weiter
     const blank = isNaN(doneN), a = pw.total + resOf(pSince) + (blank ? 0 : accN), d = pDone + (blank ? 0 : doneN), wp = 100 * d / a;
     q0 = (pSt + wp) / 2;
@@ -440,7 +441,7 @@ function calcCore() {
   } else if (!hasSt) {
     b2.className = "result warn";
     b2.innerHTML = `<b>${t("enter_uber_monday")}</b>`;
-  } else if (isOwner && isNaN(doneN) && accN > 0) {
+  } else if (compact() && isNaN(doneN) && accN > 0) {
     q0 = st; STATS.total_pct = r1(st); VIEW = { st, q: st, only: true, n: null };
     b2.className = "result " + (st < 51.5 ? "bad" : "warn");
     b2.innerHTML = `<b>${t("total_line", { p: nf.format(st) + " %" })}</b><br><span class="small">${t("uber_monday_note")}</span>`;
@@ -531,7 +532,7 @@ async function checkAccess() {
   return j.status;
 }
 
-// Nur Inhaber: kompakte Ansicht – alles auf einem Bildschirm, Erklärungen eingeklappt. Andere Fahrer sehen ihre Seite unverändert.
+// Inhaber und Kirill: kompakte Ansicht – alles auf einem Bildschirm, Erklärungen eingeklappt. Andere Fahrer sehen ihre Seite unverändert.
 const OWN_CSS = `
 .own .sub,.own #screen-main>:not(#own){display:none}
 .own header{margin-bottom:10px}.own h1{font-size:19px;white-space:nowrap}
@@ -553,7 +554,7 @@ const OWN_CSS = `
 #own a.f{color:var(--muted);text-decoration:none}#own .in{padding:0 2px 12px;line-height:1.5}#own .in ul{margin-bottom:10px}`;
 let ownOpen = "";
 function ownLayout() {
-  if (!isOwner || $("own")) return;
+  if (!compact() || $("own")) return;
   const css = document.createElement("style"); css.textContent = OWN_CSS; document.head.append(css);
   document.body.classList.add("own");
   const o = document.createElement("div"); o.id = "own";
@@ -578,6 +579,7 @@ function ownLayout() {
   $("own-btn").append($("btn-refresh"), $("status"));
   const win = document.createElement("p"); win.id = "own-win"; win.className = "small"; win.style.margin = "10px 0 0";
   $("own-past").append($("days"), $("btn-hist"), $("hist"), win);
+  o.append($("addfleet"));
   $("own-more").append($("me"), ver, $("btn-logout"));
   const box = document.createElement("div"), cap = document.createElement("span"); box.id = "langbox"; cap.id = "langcap";
   $("lang").before(box); box.append(cap, $("lang"));
