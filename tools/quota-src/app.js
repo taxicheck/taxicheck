@@ -231,12 +231,13 @@ let uberWin = null;
 async function countUberWin() {
   const cut = lastWed17(), entity = await client.getEntity(BOT), all = [];
   let pre = 0, stop = null, older = false;
+  const far = isOwner ? new Date(cut.getFullYear(), cut.getMonth(), cut.getDate() - 22) : null;   // Inhaber: auch die drei Mi–Mi-Wochen davor
   for await (const m of client.iterMessages(entity, { limit: 8000 })) {
     const d = new Date(m.date * 1000);
     if (stop && d < stop) { older = true; break; }   // Woche des 200. Auftrags vollständig gezählt
     if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
     all.push(d);
-    if (d < cut && ++pre === 200) stop = weekStart(d);
+    if (d < cut && ++pre === 200) { stop = weekStart(d); if (far && far < stop) stop = far; }
   }
   return { cut, all, times: all.filter((d) => d < cut), older };   // neueste zuerst
 }
@@ -401,6 +402,33 @@ function sendReport() {
   }, 1500);
 }
 
+// ---------- Zählung Mittwoch 17:00 bis Mittwoch 17:00 (Regel des Inhabers, 28.12.; vorerst nur seine Seite) ----------
+const shiftD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), 0, 0, 0);
+const RES_FROM = new Date(2026, 11, 28);                        // davor sind Reservierungen nur geschätzt → nicht mitgezählt
+function wedWeeks() {
+  if (!uberWin || !uberWin.all.length) return null;
+  const c0 = uberWin.cut, ws = weekStart(), g = (w, suf) => intOr(LS.get(weekKey(w) + suf));
+  const oct = (a, b) => uberWin.all.filter((d) => d >= a && d < b).length;
+  const res = (w, part) => { if (w < RES_FROM) return 0; const r = resOf(w), wr = g(w, "_wr"); return part === "wed" ? wr || 0 : r - (wr || 0); };
+  const W0 = weekStart(c0), same = W0.getTime() === ws.getTime(), dW = g(W0, "_w"), d0 = g(W0, ""), dn = g(ws, "");
+  const now = { from: c0, missWed: dW === null, blank: dn === null };
+  if (dW !== null && (same || d0 !== null)) {
+    if (same) { now.acc = oct(c0, new Date(8e15)) + res(W0, "after"); now.done = dn === null ? null : Math.max(0, dn - dW); }
+    else { now.acc = oct(c0, dn === null ? ws : new Date(8e15)) + res(W0, "after") + (dn === null ? 0 : resOf(ws)); now.done = d0 - dW + (dn || 0); }
+    if (same && dn === null) now.missWed = true;
+  }
+  const past = [];
+  for (let i = 1; i <= 3; i++) {
+    const b = shiftD(c0, -7 * (i - 1)), a = shiftD(c0, -7 * i), Wb = weekStart(b), Wa = weekStart(a);
+    if (uberWin.all[uberWin.all.length - 1] > a) break;           // Chat reicht nicht so weit zurück
+    const x = [g(Wa, ""), g(Wa, "_w"), g(Wb, "_w")]; if (x.some((v) => v === null)) continue;
+    const acc = oct(a, b) + res(Wa, "after") + res(Wb, "wed"), done = x[0] - x[1] + x[2];
+    const u = parseFloat(LS.get(weekKey(shiftD(Wb, 7)) + "_s"));
+    if (acc > 0) past.push({ a, b, acc, done, uber: u >= 0 && u <= 100 ? u : null });
+  }
+  return { now, past };
+}
+
 let VIEW = {};   // nur Inhaber: Zahlen für die kompakte Ansicht
 const compact = () => isOwner || KIRI;   // neue Ansicht: Inhaber und Kirill (28.12.), sonst niemand
 function calc() { VIEW = {}; calcCore(); if (compact() && lastReport) ownRender(); }
@@ -551,6 +579,7 @@ const OWN_CSS = `
 #own #btn-refresh{margin-top:10px;padding:12px}
 #own #status{margin:6px 0 0;text-align:center;font-size:12px}
 #own .f{border-top:1px solid #24364f;font-size:14px;color:var(--muted)}#own .f:first-of-type{border-top:0}#own .f>summary,#own a.f{display:block;padding:10px 2px;cursor:pointer;list-style:none}#own .f>summary::-webkit-details-marker{display:none}#own .f>summary::before{content:"▸ "}#own .f[open]>summary::before{content:"▾ "}
+#own-weds table{width:100%;border-collapse:collapse;margin-top:4px}#own-weds td{padding:5px 0;border-top:1px solid #24364f;color:var(--text)}#own-weds tr:first-child td{border:0;color:var(--muted)}
 #own a.f{color:var(--muted);text-decoration:none}#own .in{padding:0 2px 12px;line-height:1.5}#own .in ul{margin-bottom:10px}`;
 let ownOpen = "";
 function ownLayout() {
@@ -578,6 +607,8 @@ function ownLayout() {
   $("r-res").append(plus);
   $("own-btn").append($("btn-refresh"), $("status"));
   const win = document.createElement("p"); win.id = "own-win"; win.className = "small"; win.style.margin = "10px 0 0";
+  const weds = document.createElement("div"); weds.id = "own-weds"; weds.style.marginBottom = "10px";
+  if (isOwner) $("own-past").append(weds);
   $("own-past").append($("days"), $("btn-hist"), $("hist"), win);
   o.append($("addfleet"));
   $("own-more").append($("me"), ver, $("btn-logout"));
@@ -596,12 +627,21 @@ function ownRender() {
     el.innerHTML = `<small>${cap}</small><b>${num}</b><span>${sub}</span><i>${ownOpen === k ? t("o_close") : t("o_tap")}</i>`;
   };
   const acc = S.accepted, done = S.done, noDone = done === null, oct = lastReport.total, res = S.reservations;
-  tile(T0, "t", V.q === undefined ? "" : st("result2"), t("o_total"), V.q === undefined ? "–" : p1(V.q), V.q === undefined ? t("o_nouber") : lim(V.n));
+  const ww = isOwner ? wedWeeks() : null, dm = (d) => new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }).format(d);
+  if (ww) {
+    const n = ww.now, has = !n.missWed && n.acc > 0 && n.done !== null, q = has ? 100 * n.done / n.acc : null;
+    const k = has ? Math.floor(n.done / 0.515 - n.acc) : null, need = has && k < 0 ? Math.ceil((0.515 * n.acc - n.done) / 0.485) : 0;
+    tile(T0, "t", q === null ? "" : q < 51.5 ? "bad" : q < 53 || n.blank ? "warn" : "ok", t("o_wtotal", { d: dm(n.from) }), q === null ? "–" : p1(q), n.missWed ? t("o_wmiss") : !has ? t("o_wnew") : lim(k >= 0 ? k : -need));
+    $("own-weds").innerHTML = ww.past.length ? `<b>${t("o_wpast")}</b><table><tr><td></td><td>${t("o_ours")}</td><td>Uber</td></tr>` + ww.past.map((x) => `<tr><td>${dm(x.a)}–${dm(x.b)}</td><td>${p1(100 * x.done / x.acc)} <small>(${x.done}/${x.acc})</small></td><td>${x.uber === null ? "–" : p1(x.uber)}</td></tr>`).join("") + "</table>" : "";
+  } else tile(T0, "t", V.q === undefined ? "" : st("result2"), t("o_total"), V.q === undefined ? "–" : p1(V.q), V.q === undefined ? t("o_nouber") : lim(V.n));
   const wn = S.week_can_skip !== undefined ? S.week_can_skip : S.week_need !== undefined ? -S.week_need : null, wp = !noDone && acc > 0 ? 100 * done / acc : null;
   tile(W0, "w", wp === null ? "" : st("result"), t("o_week", { d: new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }).format(lastReport.since) }), wp === null ? "–" : p1(wp),
     noDone ? t("o_nodone", { a: acc }) : t("o_of", { d: done, a: acc }));
   const why = $("own-why"); why.hidden = !ownOpen;
-  if (ownOpen === "t") why.innerHTML = V.q === undefined ? t("o_nouber") : V.only ? `${t("o_unew")}: <b>${p1(V.st)}</b>`
+  if (ownOpen === "t" && ww) {
+    const n = ww.now;
+    why.innerHTML = `${t("o_wfrom", { d: dm(n.from) })}<br>` + (n.missWed ? t("o_wmiss") : `${t("o_wacc")}: <b>${n.acc}</b><br>${t("o_wdone")}: <b>${n.done ?? "–"}</b>` + (n.acc > 0 && n.done !== null ? `<br>${n.done} : ${n.acc} = <b>${p1(100 * n.done / n.acc)}</b>` : "") + (n.blank ? `<br>${t("o_wblank")}` : "")) + (S.uber_monday !== null ? `<br>${t("o_wuber")}: <b>${p1(S.uber_monday)}</b>` : "");
+  } else if (ownOpen === "t") why.innerHTML = V.q === undefined ? t("o_nouber") : V.only ? `${t("o_unew")}: <b>${p1(V.st)}</b>`
     : `${t(V.old ? "o_uold" : "o_unew")}: <b>${p1(V.st)}</b><br>${t(V.old ? "o_both" : "o_this")}: ${t("o_of", { d: V.d, a: V.a })} = <b>${p1(V.wp)}</b><br>${t("o_avg")}: <b>${p1(V.q)}</b>`;
   if (ownOpen === "w") why.innerHTML = `${t("o_acc")}: ${oct} + ${t("o_res").toLowerCase()}: ${res} = <b>${acc}</b><br>${t("o_done")}: <b>${noDone ? "–" : done}</b>` + (wn !== null ? `<br>${lim(wn)}` : "") + (!noDone && done > acc ? `<br>${t("o_gt")}` : "");
   $("own-acc").textContent = oct;
@@ -624,6 +664,11 @@ function ownFix() {
     const kv = weekKey(new Date(2026, 11, 21));
     if (LS.get(kv) === "83") LS.set(kv, "85");
     LS.set("tq_fix2812b", "1");
+  }
+  if (!LS.get("tq_fix2812c")) {                                 // „bis Mi 17:00“ der Vorwochen, laut Uber-Verlauf
+    for (const [m, d, v] of [[10, 30, 32], [11, 7, 31], [11, 14, 26], [11, 21, 31]]) { const kw = weekKey(new Date(2026, m, d)) + "_w"; if (intOr(LS.get(kw)) === null) LS.set(kw, String(v)); }
+    LS.set(weekKey(new Date(2026, 11, 14)) + "_s", "50");
+    LS.set("tq_fix2812c", "1");
   }
 }
 
