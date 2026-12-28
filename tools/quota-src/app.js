@@ -41,6 +41,7 @@ function applyLang() {
   document.querySelectorAll("[data-ph]").forEach((el) => { el.placeholder = t(el.dataset.ph); });
   const sel = document.getElementById("lang");
   sel.value = lang;
+  if ($("langcap")) $("langcap").textContent = lang.toUpperCase() + " ▾";
   if (lastReport) renderReport(lastReport);
 }
 
@@ -400,7 +401,9 @@ function sendReport() {
   }, 1500);
 }
 
-function calc() {
+let VIEW = {};   // nur Inhaber: Zahlen für die kompakte Ansicht
+function calc() { VIEW = {}; calcCore(); if (isOwner && lastReport) ownRender(); }
+function calcCore() {
   sendReport();
   const box = $("result"), b2 = $("result2"), more = $("result-more");
   const done = parseInt($("in-done").value, 10);
@@ -431,13 +434,14 @@ function calc() {
     if (Tf >= 1) line = t("total_noway");
     else if (Tf > 0) { const x0 = d / Tf - a; line = x0 >= 0 ? t("total_skip", { n: Math.floor(x0) }) : t("total_need", { n: Math.ceil((Tf * a - d) / (1 - Tf)) }); }
     STATS.total_pct = r1(q0); STATS.uber_carried = pSt;
+    VIEW = { st: pSt, old: true, d, a, wp, q: q0, n: Tf >= 1 ? NaN : Tf <= 0 ? null : d / Tf - a >= 0 ? Math.floor(d / Tf - a) : -Math.ceil((Tf * a - d) / (1 - Tf)) };
     b2.className = "result " + (q0 < 51.5 ? "bad" : q0 < 53 || (blank && accN > 0) ? "warn" : "ok");
     b2.innerHTML = `<b>${t("total_line", { p: nf.format(q0) + " %" })}</b>` + (line ? `<br>${line}` : "") + `<br><span class="small">${t("carry_note", { s: nf.format(pSt), w: nf.format(wp) })}</span>`;
   } else if (!hasSt) {
     b2.className = "result warn";
     b2.innerHTML = `<b>${t("enter_uber_monday")}</b>`;
   } else if (isOwner && isNaN(doneN) && accN > 0) {
-    q0 = st; STATS.total_pct = r1(st);
+    q0 = st; STATS.total_pct = r1(st); VIEW = { st, q: st, only: true, n: null };
     b2.className = "result " + (st < 51.5 ? "bad" : "warn");
     b2.innerHTML = `<b>${t("total_line", { p: nf.format(st) + " %" })}</b><br><span class="small">${t("uber_monday_note")}</span>`;
   } else if (isNaN(doneN) && accN > 0) {
@@ -448,7 +452,7 @@ function calc() {
     // Regel des Inhabers: Gesamt = (Uber-Zahl am Montag + Prozent dieser Woche) : 2
     const d0 = isNaN(doneN) ? 0 : doneN;
     if (accN === 0) {
-      q0 = st; STATS.total_pct = r1(st);
+      q0 = st; STATS.total_pct = r1(st); VIEW = { st, q: st, only: true, n: null };
       b2.className = "result " + (st < 51.5 ? "bad" : st < 53 ? "warn" : "ok");
       b2.innerHTML = `<b>${t("total_line", { p: nf.format(st) + " %" })}</b><br><span class="small">${t("uber_monday_note")}</span>`;
     } else {
@@ -465,6 +469,7 @@ function calc() {
         if (x0 >= 0) STATS.total_can_skip = Math.floor(x0); else STATS.total_need = Math.ceil((Tf * accN - d0) / (1 - Tf));
       }
       STATS.total_pct = r1(q0); STATS.week_pct = r1(wp);
+      VIEW = { st, d: d0, a: accN, wp, q: q0, n: Tf >= 1 ? NaN : Tf <= 0 ? null : STATS.total_need ? -STATS.total_need : STATS.total_can_skip };
       b2.className = "result " + (q0 < 51.5 ? "bad" : q0 < 53 ? "warn" : "ok");
       b2.innerHTML = `<b>${t("total_line", { p: nf.format(q0) + " %" })}</b>` + (line ? `<br>${line}` : "") + `<br><span class="small">${t("total_note", { s: nf.format(st), w: nf.format(wp) })}</span>`;
     }
@@ -507,6 +512,7 @@ function calc() {
     let line = "";
     if (u && u.need) line = t("uwin_need");
     else if (u) { STATS.uber_win_pct = r1(u.done / 2); line = t("uwin", { c: fdt.format(u.cut), f: fdt.format(u.from), d: u.done, p: (u.approx ? "≈" : "") + pc(u.done, 200) }); }
+    VIEW.win = line;
     if (line) { if (!b2.hidden) b2.innerHTML += `<br><span class="small">${line}</span>`; else info.unshift(line); }
   }
   more.innerHTML = info.length ? `<span class="small">${t("info_head")}</span><br>` + info.join("<br>") : `<span class="small">${t("info_none")}</span>`;
@@ -525,20 +531,81 @@ async function checkAccess() {
   return j.status;
 }
 
-// Nur Inhaber: „+“ neben dem Reservierungsfeld und sichtbare Mittwochs-Glocke (andere Fahrer sehen ihre Seite unverändert)
-function ownerExtras() {
-  if (!isOwner || $("btn-res-plus")) return;
-  const inp = $("in-res"), row = document.createElement("div"), plus = document.createElement("button");
-  row.style.cssText = "display:flex;gap:8px;align-items:stretch"; inp.before(row); row.append(inp, plus);
-  inp.style.flex = "1"; inp.style.minWidth = "0";
+// Nur Inhaber: kompakte Ansicht – alles auf einem Bildschirm, Erklärungen eingeklappt. Andere Fahrer sehen ihre Seite unverändert.
+const OWN_CSS = `
+.own .sub,.own #screen-main>:not(#own){display:none}
+.own header{margin-bottom:10px}.own h1{font-size:19px;white-space:nowrap}
+.own #langbox{position:relative;color:var(--muted);font-size:14px;padding:8px 2px 8px 14px}.own #langbox select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+.own #error{margin-bottom:10px}
+#own button{font-family:inherit}
+#own .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#own .tile{margin:0;padding:10px 12px;text-align:start;background:var(--card);color:var(--text);border-radius:14px;border-top:4px solid #2c4060;font-weight:400;font-size:14px;line-height:1.3;display:flex;flex-direction:column;justify-content:flex-start}
+#own .tile.ok{border-top-color:var(--ok)}#own .tile.warn{border-top-color:var(--warn)}#own .tile.bad{border-top-color:var(--bad)}
+#own .tile b{font-size:35px;font-weight:800;line-height:1.2;white-space:nowrap}#own .tile small{font-size:13px;color:var(--muted)}#own .tile i{font-style:normal;font-size:12px;color:var(--accent);margin-top:auto;padding-top:4px}
+#own .why{background:#0c1626;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.5}
+#own .rows{background:var(--card);border-radius:14px;padding:2px 12px;margin-top:10px}
+#own .r{display:flex;align-items:center;gap:8px;min-height:50px;border-bottom:1px solid #24364f;font-size:15px}#own .r:last-child{border:0}#own .r[hidden]{display:none}
+#own .r label{flex:1;margin:0;font-size:15px;color:var(--text)}#own .r input{width:84px;flex:none;padding:6px;font-size:18px;text-align:center;border-radius:10px}#own .r b{font-size:20px}
+#own #btn-res-plus{width:46px;flex:none;margin:0;padding:5px 0;font-size:22px;line-height:1.2;border-radius:10px}
+#own #btn-refresh{margin-top:10px;padding:12px}
+#own #status{margin:6px 0 0;text-align:center;font-size:12px}
+#own .f{border-top:1px solid #24364f;font-size:14px;color:var(--muted)}#own .f:first-of-type{border-top:0}#own .f>summary,#own a.f{display:block;padding:10px 2px;cursor:pointer;list-style:none}#own .f>summary::-webkit-details-marker{display:none}#own .f>summary::before{content:"▸ "}#own .f[open]>summary::before{content:"▾ "}
+#own a.f{color:var(--muted);text-decoration:none}#own .in{padding:0 2px 12px;line-height:1.5}#own .in ul{margin-bottom:10px}`;
+let ownOpen = "";
+function ownLayout() {
+  if (!isOwner || $("own")) return;
+  const css = document.createElement("style"); css.textContent = OWN_CSS; document.head.append(css);
+  document.body.classList.add("own");
+  const o = document.createElement("div"); o.id = "own";
+  o.innerHTML = `<div class="two"><button type="button" class="tile" id="own-t" aria-expanded="false"></button><button type="button" class="tile" id="own-w" aria-expanded="false"></button></div>
+<div class="why" id="own-why" hidden></div>
+<div class="rows"><div class="r"><label data-t="o_acc"></label><b id="own-acc">–</b></div>
+<div class="r" id="r-res"><label for="in-res" data-t="o_res"></label></div><div class="r" id="r-done"><label for="in-done" data-t="o_done"></label></div>
+<div class="r" id="r-wed"><label for="in-wed" data-t="o_wed"></label></div><div class="r" id="r-wres"><label for="in-wres" data-t="o_wres"></label></div>
+<div class="r" id="r-start"><label for="in-start" data-t="o_uber"></label></div></div>
+<div id="own-btn"></div>
+<a class="f" id="wed-bell" href="https://t.me/TaxiCheckEU_bot?start=quota" target="_blank" rel="noopener" data-t="bell"></a>
+<details class="f"><summary data-t="o_help"></summary><div class="in" id="own-help"></div></details>
+<details class="f"><summary data-t="o_past"></summary><div class="in" id="own-past"></div></details>
+<details class="f"><summary data-t="o_more"></summary><div class="in" id="own-more"></div></details>`;
+  const ver = $("screen-main").lastElementChild;                       // Versionszeile
+  $("screen-main").append(o);
+  for (const [r, id] of [["r-res", "in-res"], ["r-done", "in-done"], ["r-wed", "in-wed"], ["r-wres", "in-wres"], ["r-start", "in-start"]]) { const e = $(id); delete e.dataset.ph; e.placeholder = "–"; $(r).append(e); }
+  const plus = document.createElement("button"), inp = $("in-res");
   plus.id = "btn-res-plus"; plus.type = "button"; plus.textContent = "+"; plus.setAttribute("aria-label", "+1");
-  plus.style.cssText = "width:52px;margin:0;padding:0;font-size:22px;flex:none";
   plus.onclick = () => { inp.value = String((intOr(inp.value) || 0) + 1); inp.oninput(); };
-  const bell = document.createElement("p"), a = document.createElement("a");
-  bell.id = "wed-bell"; bell.className = "small"; bell.style.marginTop = "12px";
-  a.href = "https://t.me/TaxiCheckEU_bot?start=quota"; a.target = "_blank"; a.rel = "noopener"; a.style.color = "var(--accent)"; a.dataset.t = "bell"; a.textContent = t("bell");
-  bell.append(a); $("det").before(bell);
-  const old = document.querySelector("#more [data-t=remind]"); if (old) old.parentElement.hidden = true;   // nicht doppelt
+  $("r-res").append(plus);
+  $("own-btn").append($("btn-refresh"), $("status"));
+  const win = document.createElement("p"); win.id = "own-win"; win.className = "small"; win.style.margin = "10px 0 0";
+  $("own-past").append($("days"), $("btn-hist"), $("hist"), win);
+  $("own-more").append($("me"), ver, $("btn-logout"));
+  const box = document.createElement("div"), cap = document.createElement("span"); box.id = "langbox"; cap.id = "langcap";
+  $("lang").before(box); box.append(cap, $("lang"));
+  for (const k of ["t", "w"]) $("own-" + k).onclick = () => { ownOpen = ownOpen === k ? "" : k; ownRender(); };
+  applyLang();
+}
+function ownRender() {
+  if (!$("own") || !lastReport) return;
+  const nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }), p1 = (v) => nf.format(v) + " %", V = VIEW, S = STATS;
+  const st = (id) => ($(id).className.match(/ok|warn|bad/) || [""])[0], T0 = $("own-t"), W0 = $("own-w");
+  const lim = (n) => n === null || n === undefined ? "" : isNaN(n) ? t("o_noway") : n >= 0 ? t("o_skip", { n }) : t("o_need", { n: -n });
+  const tile = (el, k, cls, cap, num, sub) => {
+    el.className = "tile " + cls; el.setAttribute("aria-expanded", String(ownOpen === k));
+    el.innerHTML = `<small>${cap}</small><b>${num}</b><span>${sub}</span><i>${ownOpen === k ? t("o_close") : t("o_tap")}</i>`;
+  };
+  const acc = S.accepted, done = S.done, noDone = done === null, oct = lastReport.total, res = S.reservations;
+  tile(T0, "t", V.q === undefined ? "" : st("result2"), t("o_total"), V.q === undefined ? "–" : p1(V.q), V.q === undefined ? t("o_nouber") : lim(V.n));
+  const wn = S.week_can_skip !== undefined ? S.week_can_skip : S.week_need !== undefined ? -S.week_need : null, wp = !noDone && acc > 0 ? 100 * done / acc : null;
+  tile(W0, "w", wp === null ? "" : st("result"), t("o_week", { d: new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }).format(lastReport.since) }), wp === null ? "–" : p1(wp),
+    noDone ? t("o_nodone", { a: acc }) : t("o_of", { d: done, a: acc }));
+  const why = $("own-why"); why.hidden = !ownOpen;
+  if (ownOpen === "t") why.innerHTML = V.q === undefined ? t("o_nouber") : V.only ? `${t("o_unew")}: <b>${p1(V.st)}</b>`
+    : `${t(V.old ? "o_uold" : "o_unew")}: <b>${p1(V.st)}</b><br>${t(V.old ? "o_both" : "o_this")}: ${t("o_of", { d: V.d, a: V.a })} = <b>${p1(V.wp)}</b><br>${t("o_avg")}: <b>${p1(V.q)}</b>`;
+  if (ownOpen === "w") why.innerHTML = `${t("o_acc")}: ${oct} + ${t("o_res").toLowerCase()}: ${res} = <b>${acc}</b><br>${t("o_done")}: <b>${noDone ? "–" : done}</b>` + (wn !== null ? `<br>${lim(wn)}` : "") + (!noDone && done > acc ? `<br>${t("o_gt")}` : "");
+  $("own-acc").textContent = oct;
+  $("r-wed").hidden = $("r-wres").hidden = new Date() < wed17Of(lastReport.since);
+  $("own-help").innerHTML = t("o_helptext") + "<br><br>" + t("intro3");
+  $("own-win").textContent = V.win ? t("o_check") + ": " + V.win : "";
 }
 
 async function openMain() {
@@ -552,7 +619,7 @@ async function openMain() {
   // Labor-Version: nur der Inhaber; alle anderen sehen „kein Zugang“ (Telegram-Konto bleibt angemeldet, nur diese Seite ist gesperrt)
   if (LAB && !isOwner) { show("screen-blocked"); const bp = document.querySelector("#screen-blocked p"); bp.removeAttribute("data-t"); bp.textContent = t("lab_only"); return; }
   show("screen-main");
-  ownerExtras();
+  ownLayout();
   $("addfleet").hidden = !!LS.get("tq_fleet") || isOwner;
   $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");
   await refresh();
