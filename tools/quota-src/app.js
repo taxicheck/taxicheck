@@ -620,6 +620,11 @@ function ownFix() {
     if (LS.get(k7) === "35") LS.set(k7, "96");
     LS.set("tq_fix2812", "1");
   }
+  if (!LS.get("tq_fix2812b")) {
+    const kv = weekKey(new Date(2026, 11, 21));
+    if (LS.get(kv) === "83") LS.set(kv, "85");
+    LS.set("tq_fix2812b", "1");
+  }
 }
 
 async function openMain() {
