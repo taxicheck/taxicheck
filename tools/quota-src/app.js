@@ -525,6 +525,22 @@ async function checkAccess() {
   return j.status;
 }
 
+// Nur Inhaber: „+“ neben dem Reservierungsfeld und sichtbare Mittwochs-Glocke (andere Fahrer sehen ihre Seite unverändert)
+function ownerExtras() {
+  if (!isOwner || $("btn-res-plus")) return;
+  const inp = $("in-res"), row = document.createElement("div"), plus = document.createElement("button");
+  row.style.cssText = "display:flex;gap:8px;align-items:stretch"; inp.before(row); row.append(inp, plus);
+  inp.style.flex = "1"; inp.style.minWidth = "0";
+  plus.id = "btn-res-plus"; plus.type = "button"; plus.textContent = "+"; plus.setAttribute("aria-label", "+1");
+  plus.style.cssText = "width:52px;margin:0;padding:0;font-size:22px;flex:none";
+  plus.onclick = () => { inp.value = String((intOr(inp.value) || 0) + 1); inp.oninput(); };
+  const bell = document.createElement("p"), a = document.createElement("a");
+  bell.id = "wed-bell"; bell.className = "small"; bell.style.marginTop = "12px";
+  a.href = "https://t.me/TaxiCheckEU_bot?start=quota"; a.target = "_blank"; a.rel = "noopener"; a.style.color = "var(--accent)"; a.dataset.t = "bell"; a.textContent = t("bell");
+  bell.append(a); $("det").before(bell);
+  const old = document.querySelector("#more [data-t=remind]"); if (old) old.parentElement.hidden = true;   // nicht doppelt
+}
+
 async function openMain() {
   err("");
   show("screen-loading");
@@ -536,6 +552,7 @@ async function openMain() {
   // Labor-Version: nur der Inhaber; alle anderen sehen „kein Zugang“ (Telegram-Konto bleibt angemeldet, nur diese Seite ist gesperrt)
   if (LAB && !isOwner) { show("screen-blocked"); const bp = document.querySelector("#screen-blocked p"); bp.removeAttribute("data-t"); bp.textContent = t("lab_only"); return; }
   show("screen-main");
+  ownerExtras();
   $("addfleet").hidden = !!LS.get("tq_fleet") || isOwner;
   $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");
   await refresh();
