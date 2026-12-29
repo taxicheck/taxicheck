@@ -741,7 +741,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   } catch {}
   if (SOLO) {
     LS.del("tq_fleet"); $("in-fleet").value = ""; $("in-consent").checked = false;
-    $("in-fleet").hidden = true; document.querySelector("label[for=in-fleet]").hidden = true; $("in-consent").closest("label").style.display = "none";
+    $("in-fleet").hidden = true; document.querySelector("label[for=in-fleet]").style.display = "none"; const i2 = document.querySelector("[data-t=intro2]"); i2.dataset.t = "intro2s"; i2.textContent = t("intro2s"); $("in-consent").closest("label").style.display = "none";
   }
   if (LS.get("tq_session")) {
     show("screen-loading");
