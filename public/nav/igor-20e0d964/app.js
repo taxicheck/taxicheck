@@ -23,7 +23,7 @@ const base=[
 ["ABC-21","MOC Freimann","Lilienthalallee 40, München","Конференц-центр MOC: выставки и конференции — смотреть «Сигналы».\nУлицы: Lilienthalallee, Frankfurter Ring, рядом A9.\nВ аэропорт: сразу на A9.","Конференции · аэропорт",0]
 ].map(([id,name,address,note,tag,core])=>({id,name,address,note,tag,core:!!core,ll:POINT_LL[id]}));
 // Старые точки (до 22.12.2026) — только чтобы старые записи журнала показывали название.
-const OLD_POINTS={"ABC-05":"Sofitel Bayerpost (старая точка)","ABC-06":"The Charles Hotel (старая точка)","ABC-07":"Bayerischer Hof (старая точка)","ABC-13":"Werksviertel · Ostbahnhof (старая точка)","ABC-15":"Allianz Arena (теперь событие)","ABC-16":"Olympiapark (теперь событие)","ABC-17":"Pasing Bahnhof (старая точка)"};
+const OLD_POINTS={"ABC-91":"Ostbahnhof","ABC-92":"Dornach","ABC-93":"Olympiapark","ABC-05":"Sofitel Bayerpost (старая точка)","ABC-06":"The Charles Hotel (старая точка)","ABC-07":"Bayerischer Hof (старая точка)","ABC-13":"Werksviertel · Ostbahnhof (старая точка)","ABC-15":"Allianz Arena (теперь событие)","ABC-16":"Olympiapark (теперь событие)","ABC-17":"Pasing Bahnhof (старая точка)"};
 const blank=()=>({version:1,synced:[],syncBad:[],logs:[],points:[],housing:[],signals:[],notes:{},eta:{}});
 let data=blank(), storageOK=true;
 try{const raw=localStorage.getItem(NAV_KEY);if(raw){const parsed=JSON.parse(raw);data={...blank(),...parsed}}}catch(e){storageOK=false}

@@ -6,7 +6,7 @@
 :root{color-scheme:dark;--bg:#101c1a;--card:#1d302b;--text:#f4f7f5;--muted:#b3c6be;--accent:#b5ed83;--line:#3a5149;--warn:#ffd399}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:18px/1.45 system-ui,-apple-system,sans-serif}
 #gate{max-width:520px;margin:12vh auto 0;padding:0 18px;text-align:center}
-main{max-width:560px;margin:auto;min-height:100dvh;padding:max(18px,env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+#ride[hidden],#stand[hidden]{display:none!important}main{max-width:560px;margin:auto;min-height:100dvh;padding:max(18px,env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
 .top{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:15px}
 h1{font-size:34px;line-height:1.12;margin:4px 0 8px}p{margin:0}.muted{color:var(--muted)}.warn{color:var(--warn)}
 .card{background:var(--card);border-radius:20px;padding:20px}
@@ -14,6 +14,7 @@ h1{font-size:34px;line-height:1.12;margin:4px 0 8px}p{margin:0}.muted{color:var(
 .big{font-size:20px;margin-top:10px}
 button,a.btn{font:inherit;font-weight:700;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);min-height:60px;padding:12px 16px;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center}
 .go{background:var(--accent)!important;color:#10200a!important;border-color:var(--accent)!important;font-size:26px!important;min-height:88px!important}
+.main2{border:2px solid var(--accent);font-size:22px;min-height:72px}.time{font-size:60px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:10px}.cnt{flex-direction:column;min-height:120px}.cnt b{font-size:44px;line-height:1.1}.cnt.air{border-color:var(--accent)}select{font:inherit;font-weight:700;font-size:20px;width:100%;min-height:52px;margin:8px 0;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}button:disabled{opacity:.45}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .foot{margin-top:auto;font-size:14px;color:var(--muted)}.foot a{color:var(--muted)}
@@ -22,11 +23,21 @@ button,a.btn{font:inherit;font-weight:700;border:1px solid var(--line);border-ra
 <div id="gate"><h1>Navigator</h1><p id="gateText" class="muted">Проверяю доступ…</p><div id="tgBtn"></div><button id="gateRetry" hidden>Проверить ещё раз</button><button id="gateOut" hidden>Выйти</button></div>
 <main hidden>
 <div class="top"><span id="clock"></span><span id="who"></span></div>
-<div class="card"><p class="kick" id="kick"></p><h1 id="name"></h1><p class="muted" id="dist"></p><p class="big" id="chance"></p><p class="big warn" id="timer" hidden></p></div>
+<div id="ride" style="display:contents">
+<div class="card"><p class="kick" id="kick"></p><h1 id="name"></h1><p class="muted" id="dist"></p><p class="big" id="chance"></p></div>
 <a class="btn go" id="go" target="_blank" rel="noopener">Поехали</a>
-<div class="two" id="acts"><button id="took">Взял заказ</button><button id="empty">Пусто, дальше</button></div>
-<div class="two" id="ask" hidden><button id="toAir">В аэропорт</button><button id="toOther">В другое место</button></div>
+<button id="here" class="main2">Я на месте, старт</button>
+<button id="other">Другая точка</button>
 <div class="card"><p class="kick">Пришёл заказ? Лучше в эти районы</p><p id="areas"></p></div>
+</div>
+<div id="stand" style="display:contents">
+<div class="card"><p class="kick">Стою на точке</p><select id="where" aria-label="Точка, где я стою"></select><p class="muted" id="gps"></p><p id="time" class="time">0:00</p><p class="warn" id="hint" hidden>15 минут без аэропорта, можно ехать дальше</p></div>
+<div class="two"><button id="plus" class="cnt"><b id="nO">0</b>Обычный заказ +1</button><button id="plusA" class="cnt air"><b id="nA">0</b>В аэропорт +1</button></div>
+<p class="muted" id="sum"></p>
+<div class="two"><button id="took">Взял заказ, поехал</button><button id="left">Уехал без заказа</button></div>
+<button id="undo">Отменить последнее нажатие</button>
+</div>
+<p class="muted" id="saved" role="status"></p>
 <p class="foot">Нет заказа — путь к базе (§ 49 PBefG). Шанс посчитан по вашему архиву Uber за 2 года, это не обещание. <a href="old.html">Старая версия</a></p>
 </main><nav class="nav" hidden></nav>
-<script>window.NAV_APP="simple.js?v=1"</script><script src="model.js?v=1"></script><script src="auth.js?v=10"></script></body></html>
+<script>window.NAV_APP="simple.js?v=2"</script><script src="model.js?v=2"></script><script src="auth.js?v=10"></script></body></html>
