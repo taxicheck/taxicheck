@@ -704,6 +704,39 @@ function installNavReport() {                     // один раз запус�
   navReport();
 }
 
+// ---- Статистика заказов из Octopy: только индексы откуда/куда, день, час и цена. Имена, адреса, Telegram ID не хранятся
+const ORD_HEAD = ["Ключ", "День", "Час", "Цена €", "Откуда", "Куда", "Аэропорт", "Записано"];   // Аэропорт: «в», «из» или пусто
+const ordersSh_ = () => sh_("Заказы", ORD_HEAD);
+function ordKey_(id, mid) {                       // необратимый ключ: заказ не записывается дважды, водителя по нему не узнать
+  let k = P.getProperty("ORD_SECRET"); if (!k) { k = Utilities.getUuid() + Utilities.getUuid(); P.setProperty("ORD_SECRET", k); }
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(id + ":" + mid, k)).slice(0, 22);
+}
+function orders_(b) {
+  const id = String(b.tg_id || "").replace(/\D/g, "").slice(0, 20);
+  if (!id || b.consent !== true || !Array.isArray(b.items)) return { ok: false };
+  if (killed_()) return { ok: false, status: "killed" };
+  const own = id === String(P.getProperty("OWNER_CHAT_ID"));   // пока только владелец; остальные — после его слова и галочки водителя
+  if (!own) return { ok: false, status: "off" };
+  const rows = [], now = new Date();
+  b.items.slice(0, 300).forEach((x) => {
+    const mid = String(x.m || "").replace(/\D/g, "").slice(0, 15), day = String(x.d || ""), h = Number(x.h);
+    if (!mid || !/^20\d\d-\d\d-\d\d$/.test(day) || !(h >= 0 && h <= 23)) return;
+    const eur = x.p === null || x.p === "" || x.p === undefined || !(Number(x.p) >= 0 && Number(x.p) <= 2000) ? "" : Math.round(Number(x.p) * 100) / 100;
+    const plz = (z) => /^\d{4,5}$/.test(String(z || "")) ? "'" + z : "";
+    rows.push([ordKey_(id, mid), "'" + day, Math.floor(h), eur, plz(x.f), plz(x.t), x.a === "to" ? "в" : x.a === "from" ? "из" : "", now]);
+  });
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  let added = 0;
+  try {
+    const s = ordersSh_(), n = s.getLastRow(), seen = {};
+    if (n > 1) s.getRange(2, 1, n - 1, 1).getValues().forEach((r) => { seen[r[0]] = 1; });
+    const fresh = rows.filter((r) => !seen[r[0]] && (seen[r[0]] = 1));
+    if (fresh.length) s.getRange(n + 1, 1, fresh.length, ORD_HEAD.length).setValues(fresh);
+    added = fresh.length;
+  } finally { lock.releaseLock(); }
+  return { ok: true, added: added };
+}
+
 function doGet(e) {
   if (e && e.parameter && e.parameter.access) { const f = accFind_(e.parameter.access); return out_({ status: String(e.parameter.access) === String(P.getProperty("OWNER_CHAT_ID")) ? "ok" : f ? f.status : "none" }); }
   const scope = e && e.parameter && e.parameter.scope, s = sheet_(), n = s.getLastRow();
@@ -732,6 +765,7 @@ function doPost(e) {
   if (b.type === "nav_events") return out_(navEventList_(b));
   if (b.type === "nav_stats") return out_(navStats_(b));
   if (b.type === "report") return out_(report_(b));
+  if (b.type === "orders") return out_(orders_(b));
   if (b.type === "fleet_list") return out_(fleetList_(b));
   if (b.type === "fleet_uber") return out_(fleetUber_(b));
   if (b.type === "fleet_done") return out_(fleetDone_(b));

@@ -228,13 +228,46 @@ function lastWed17(now = new Date()) {
   return w <= now ? w : new Date(w.getFullYear(), w.getMonth(), w.getDate() - 7, 17, 0, 0, 0);
 }
 const wed17Of = (since) => new Date(since.getFullYear(), since.getMonth(), since.getDate() + 2, 17, 0, 0, 0);
-// Flughafen MUC in der Octopy-Nachricht: PLZ 85356 (Freising/Flughafen) oder 85445 Oberding. 85354 ist die Stadt Freising, nicht der Flughafen.
-const AIR_RE = /\b(?:85356|85445)\b|oberding|flughafen|airport/i;
-// Muster einer Nachricht ohne Namen und Straßen: nur Preis, PLZ und Schlüsselwörter bleiben lesbar
-const maskMsg = (m) => m.replace(/[\p{L}\d][\p{L}\d.,'’-]*/gu, (w) => /^\d{5}$|^\d+[.,]\d{2}$|^(oberding|flughafen|airport|freising|münchen|munich|map|ziel|von|nach|start|abholung|uhr)$/i.test(w) ? w : "•").replace(/(•\s*)+/g, "• ").trim().slice(0, 160);
+// Octopy-Nachricht: „78,09 € | Name | Map“, dann Abholung, Zeile „→“, Ziel. Ab Flughafen steht oft nur „Terminal 2“ ohne PLZ.
+// Flughafen MUC: PLZ 85356 oder 85445 (Oberding), Flughafen/Airport/MUC, Terminal 1/2. 85354 ist die Stadt Freising.
+const AIR_RE = /\b(?:85356|85445)\b|oberding|flughafen(?!\s*-?\s*str)|airport|\bMUC\b|\bterminal\s*[12]\b/i;
+const plzOf = (x) => (x.match(/(?<![\d.,-])\d{5}(?!\d|[.,]\d)/) || (/österreich|austria/i.test(x) && x.match(/(?<!\d)\d{4}(?=\s+\p{Lu})/u)) || [""])[0];
+function orderRoute(text) {
+  const nl = text.indexOf("\n"), body = nl < 0 ? text : text.slice(nl + 1), k = body.search(/→|➡|->/);   // Kopfzeile mit Preis und Name bleibt außen vor
+  if (k < 0) return { f: "", t: "", a: "" };
+  const from = body.slice(0, k), to = body.slice(k + 1), fa = AIR_RE.test(from), ta = AIR_RE.test(to);
+  return { f: plzOf(from) || (fa ? "85356" : ""), t: plzOf(to) || (ta ? "85356" : ""), a: fa === ta ? "" : fa ? "from" : "to" };
+}
+// ---------- Auftragsstatistik: nur PLZ (von/nach), Tag, Stunde, Preis – ohne Namen, Straßen, Telegram-ID; abschaltbar. Vorerst nur Inhaber ----------
+const orderFacts = (m) => {
+  const d = new Date(m.date * 1000), x = m.message, pr = x.match(/(\d{1,4}(?:[.,]\d{1,2})?)\s*€|€\s*(\d{1,4}(?:[.,]\d{1,2})?)/);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(d).map((q) => [q.type, q.value]));
+  return { m: m.id, d: `${parts.year}-${parts.month}-${parts.day}`, h: Number(parts.hour), p: pr ? Number((pr[1] || pr[2]).replace(",", ".")) : null, ...orderRoute(x) };
+};
+const ordOn = () => isOwner && LS.get("tq_ordstat") !== "0";
+let ordBusy = false;
+async function sendOrders() {
+  if (!ordOn() || ordBusy || !me) return;
+  ordBusy = true;
+  try {
+    const last = parseInt(LS.get("tq_ord_last"), 10) || 0, entity = await client.getEntity(BOT), items = [];
+    for await (const m of client.iterMessages(entity, last ? { limit: 20000, minId: last } : { limit: 20000 })) {
+      if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
+      items.push(orderFacts(m));
+    }
+    items.reverse();                                               // älteste zuerst: nach Abbruch geht es an der richtigen Stelle weiter
+    for (let i = 0; i < items.length; i += 300) {
+      if (!ordOn()) return;
+      const part = items.slice(i, i + 300);
+      const r = await fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ type: "orders", tg_id: String(me.id), consent: true, items: part }) });
+      const j = await r.json(); if (!j.ok) return;
+      LS.set("tq_ord_last", String(part[part.length - 1].m));
+    }
+  } catch (_) { /* nächstes Mal */ } finally { ordBusy = false; }
+}
 let uberWin = null;
 async function countUberWin() {
-  const cut = lastWed17(), entity = await client.getEntity(BOT), all = [], air = [], sample = {};
+  const cut = lastWed17(), entity = await client.getEntity(BOT), all = [], air = [];
   let pre = 0, stop = null, older = false;
   const far = isOwner ? new Date(cut.getFullYear(), cut.getMonth(), cut.getDate() - 22) : null;   // Inhaber: auch die drei Mi–Mi-Wochen davor
   for await (const m of client.iterMessages(entity, { limit: 8000 })) {
@@ -242,10 +275,10 @@ async function countUberWin() {
     if (stop && d < stop) { older = true; break; }   // Woche des 200. Auftrags vollständig gezählt
     if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
     all.push(d);
-    if (isOwner) { const a = AIR_RE.test(m.message); if (a) air.push(d); if (!sample[a ? "air" : "city"]) sample[a ? "air" : "city"] = maskMsg(m.message); }
+    if (isOwner) { const { a } = orderRoute(m.message); if (a) air.push({ d, a }); }
     if (d < cut && ++pre === 200) { stop = weekStart(d); if (far && far < stop) stop = far; }
   }
-  return { cut, all, times: all.filter((d) => d < cut), older, air, sample };   // neueste zuerst
+  return { cut, all, times: all.filter((d) => d < cut), older, air };   // neueste zuerst
 }
 // durchgeführt im Fenster: volle Wochen exakt, angeschnittene Wochen anteilig nach angenommenen (dann „≈“)
 // Reservierungen haben keine Uhrzeit: gleichmäßig verteilt – vor/nach Mi 17:00 getrennt, wenn _wr eingetragen ist, sonst über die Woche (dann „≈“)
@@ -354,6 +387,7 @@ async function refresh() {
     if (isOwner || KIRI) { try { uberWin = await countUberWin(); } catch (_) { uberWin = null; } }
     lastReport = { since, total, perDay, at: new Date() };
     renderReport(lastReport);
+    setTimeout(sendOrders, 2500);
   } catch (e) {
     const msg = e?.errorMessage || e?.message || String(e);
     err(/USERNAME_NOT_OCCUPIED|USERNAME_INVALID|No user has/.test(msg) ? t("err_nobot") : t("err_generic") + " " + msg);
@@ -586,6 +620,7 @@ const OWN_CSS = `
 #own #btn-refresh{margin-top:10px;padding:12px}
 #own #status{margin:6px 0 0;text-align:center;font-size:12px}
 #own .f{border-top:1px solid #24364f;font-size:14px;color:var(--muted)}#own .f:first-of-type{border-top:0}#own .f>summary,#own a.f{display:block;padding:10px 2px;cursor:pointer;list-style:none}#own .f>summary::-webkit-details-marker{display:none}#own .f>summary::before{content:"▸ "}#own .f[open]>summary::before{content:"▾ "}
+#own label.f{display:flex;gap:10px;align-items:center;margin:0;padding:9px 2px;line-height:1.35}#own label.f input{width:20px;height:20px;flex:none;margin:0}
 #own-air table{width:100%;border-collapse:collapse;margin-top:4px}#own-air td{padding:5px 0;border-top:1px solid #24364f;color:var(--text)}
 #own-weds table{width:100%;border-collapse:collapse;margin-top:4px}#own-weds td{padding:5px 0;border-top:1px solid #24364f;color:var(--text)}#own-weds tr:first-child td{border:0;color:var(--muted)}
 #own a.f{color:var(--muted);text-decoration:none}#own .in{padding:0 2px 12px;line-height:1.5}#own .in ul{margin-bottom:10px}`;
@@ -620,6 +655,12 @@ function ownLayout() {
   if (isOwner) $("own-past").append(weds);
   $("own-past").append($("days"), $("btn-hist"), $("hist"), win);
   if (isOwner) $("own-past").append(airD);
+  if (isOwner) {
+    const lb = document.createElement("label"), cb = document.createElement("input"), tx = document.createElement("span");
+    lb.className = "f"; lb.id = "own-stat"; cb.type = "checkbox"; cb.checked = LS.get("tq_ordstat") !== "0"; tx.dataset.t = "o_stat"; tx.textContent = t("o_stat");
+    cb.onchange = () => { LS.set("tq_ordstat", cb.checked ? "1" : "0"); if (cb.checked) sendOrders(); };
+    lb.append(cb, tx); $("wed-bell").after(lb);
+  }
   o.append($("addfleet"));
   $("own-more").append($("me"), ver, $("btn-logout"));
   const box = document.createElement("div"), cap = document.createElement("span"); box.id = "langbox"; cap.id = "langcap";
@@ -659,10 +700,11 @@ function ownRender() {
   $("own-help").innerHTML = t("o_helptext") + "<br><br>" + t("intro3");
   if (isOwner && uberWin && uberWin.all.length) {
     const B = [[4, 8], [9, 12], [13, 16], [17, 20], [21, 3]], inB = (d, [a, b]) => { const h = d.getHours(); return a <= b ? h >= a && h <= b : h >= a || h <= b; };
-    const cnt = (x, b) => x.filter((d) => inB(d, b)).length, sm = $("own-air"), e = document.createElement("p");
-    sm.innerHTML = `<b>${t("o_air")}</b><br>${t("o_air_since", { d: dm(uberWin.all[uberWin.all.length - 1]) })}: <b>${t("o_air_of", { n: uberWin.air.length, a: uberWin.all.length })}</b> = ${p1(100 * uberWin.air.length / uberWin.all.length)}<table>` +
-      B.map((b) => { const a = cnt(uberWin.all, b), n = cnt(uberWin.air, b); return `<tr><td>${b[0]}–${b[1]} ${t("o_hr")}</td><td>${t("o_air_of", { n, a })}</td><td>${a ? p1(100 * n / a) : "–"}</td></tr>`; }).join("") + "</table>";
-    e.className = "small"; e.style.marginTop = "8px"; e.textContent = t("o_air_ex") + ": " + [uberWin.sample.air, uberWin.sample.city].filter(Boolean).join("  ///  "); sm.append(e);   // textContent: Nachrichtentext nie als HTML
+    const n = (b, a) => uberWin.air.filter((x) => x.a === a && (!b || inB(x.d, b))).length, all = uberWin.all;
+    const row = (c, b, tot) => `<tr><td>${c}</td><td>${n(b, "to")}</td><td>${n(b, "from")}</td><td>${tot}</td></tr>`;
+    $("own-air").innerHTML = `<b>${t("o_air")}</b><br>${t("o_air_since", { d: dm(all[all.length - 1]) })}<table>` +
+      `<tr><td></td><td>${t("o_air_to")}</td><td>${t("o_air_from")}</td><td>${t("o_air_all")}</td></tr>` +
+      B.map((b) => row(`${b[0]}–${b[1]} ${t("o_hr")}`, b, all.filter((d) => inB(d, b)).length)).join("") + row(`<b>${t("o_air_sum")}</b>`, null, all.length) + "</table>";
   }
   $("own-win").textContent = V.win ? t("o_check") + ": " + V.win : "";
 }
