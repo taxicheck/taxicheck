@@ -6,7 +6,8 @@ const API_ID = 38382964;
 const API_HASH = "__API_HASH__";
 // Seiten /q/niko-… (u. ä.) lesen den REBUPRO-Bot statt Octopy – gleiche Regel: jede Nachricht = ein angenommener Auftrag
 const REBU = /\/q\/(niko|rebu)-/.test(location.pathname);
-const KIRI = /\/q\/kirill-/.test(location.pathname);   // Uber-Fenster nur Inhaber + Kirill (Salam unberührt)
+const SOLO = /\/q\/david-/.test(location.pathname);    // Einzelfahrer ohne Firma: gleiche Ansicht wie Kirill, kein Firmencode, meldet keine Zahlen an den Server
+const KIRI = SOLO || /\/q\/kirill-/.test(location.pathname);   // Uber-Fenster nur Inhaber + Kirill (Salam unberührt)
 const FUHR = /\/q\/fuhr-/.test(location.pathname);     // Fahrer der Firmen
 const BOT = REBU ? "REBUPROBOT" : "octopy_de_bot";
 const BOT_NAME = REBU ? "REBUPRO" : "Octopy";
@@ -567,6 +568,7 @@ const OWN_CSS = `
 .own #langbox{position:relative;color:var(--muted);font-size:14px;padding:8px 2px 8px 14px}.own #langbox select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
 .own #error{margin-bottom:10px}
 #own button{font-family:inherit}
+#own a.f[hidden]{display:none}
 #own .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #own .tile{margin:0;padding:10px 12px;text-align:start;background:var(--card);color:var(--text);border-radius:14px;border-top:4px solid #2c4060;font-weight:400;font-size:14px;line-height:1.3;display:flex;flex-direction:column;justify-content:flex-start}
 #own .tile.ok{border-top-color:var(--ok)}#own .tile.warn{border-top-color:var(--warn)}#own .tile.bad{border-top-color:var(--bad)}
@@ -685,7 +687,8 @@ async function openMain() {
   show("screen-main");
   ownFix();
   ownLayout();
-  $("addfleet").hidden = !!LS.get("tq_fleet") || isOwner;
+  $("addfleet").hidden = !!LS.get("tq_fleet") || isOwner || SOLO;
+  if (SOLO && $("wed-bell")) $("wed-bell").hidden = true;          // der Bot erinnert ihn (noch) nicht
   $("me").textContent = [me.firstName, me.lastName].filter(Boolean).join(" ") + (fleetName ? " · " + t("fleet_of", { n: fleetName }) : "");
   await refresh();
 }
@@ -734,8 +737,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   // fleet code can be prefilled from the link: ?f=CODE or #f=CODE
   try {
     const pf = (new URLSearchParams(location.search).get("f") || (location.hash.match(/[#&]f=([^&]+)/) || [])[1] || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (pf) { $("in-fleet").value = pf; LS.set("tq_fleet", pf); }
+    if (pf && !SOLO) { $("in-fleet").value = pf; LS.set("tq_fleet", pf); }
   } catch {}
+  if (SOLO) {
+    LS.del("tq_fleet"); $("in-fleet").value = ""; $("in-consent").checked = false;
+    $("in-fleet").hidden = true; document.querySelector("label[for=in-fleet]").hidden = true; $("in-consent").closest("label").style.display = "none";
+  }
   if (LS.get("tq_session")) {
     show("screen-loading");
     client = makeClient();
