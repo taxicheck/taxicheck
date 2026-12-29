@@ -228,9 +228,13 @@ function lastWed17(now = new Date()) {
   return w <= now ? w : new Date(w.getFullYear(), w.getMonth(), w.getDate() - 7, 17, 0, 0, 0);
 }
 const wed17Of = (since) => new Date(since.getFullYear(), since.getMonth(), since.getDate() + 2, 17, 0, 0, 0);
+// Flughafen MUC in der Octopy-Nachricht: PLZ 85356 (Freising/Flughafen) oder 85445 Oberding. 85354 ist die Stadt Freising, nicht der Flughafen.
+const AIR_RE = /\b(?:85356|85445)\b|oberding|flughafen|airport/i;
+// Muster einer Nachricht ohne Namen und Straßen: nur Preis, PLZ und Schlüsselwörter bleiben lesbar
+const maskMsg = (m) => m.replace(/[\p{L}\d][\p{L}\d.,'’-]*/gu, (w) => /^\d{5}$|^\d+[.,]\d{2}$|^(oberding|flughafen|airport|freising|münchen|munich|map|ziel|von|nach|start|abholung|uhr)$/i.test(w) ? w : "•").replace(/(•\s*)+/g, "• ").trim().slice(0, 160);
 let uberWin = null;
 async function countUberWin() {
-  const cut = lastWed17(), entity = await client.getEntity(BOT), all = [];
+  const cut = lastWed17(), entity = await client.getEntity(BOT), all = [], air = [], sample = {};
   let pre = 0, stop = null, older = false;
   const far = isOwner ? new Date(cut.getFullYear(), cut.getMonth(), cut.getDate() - 22) : null;   // Inhaber: auch die drei Mi–Mi-Wochen davor
   for await (const m of client.iterMessages(entity, { limit: 8000 })) {
@@ -238,9 +242,10 @@ async function countUberWin() {
     if (stop && d < stop) { older = true; break; }   // Woche des 200. Auftrags vollständig gezählt
     if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
     all.push(d);
+    if (isOwner) { const a = AIR_RE.test(m.message); if (a) air.push(d); if (!sample[a ? "air" : "city"]) sample[a ? "air" : "city"] = maskMsg(m.message); }
     if (d < cut && ++pre === 200) { stop = weekStart(d); if (far && far < stop) stop = far; }
   }
-  return { cut, all, times: all.filter((d) => d < cut), older };   // neueste zuerst
+  return { cut, all, times: all.filter((d) => d < cut), older, air, sample };   // neueste zuerst
 }
 // durchgeführt im Fenster: volle Wochen exakt, angeschnittene Wochen anteilig nach angenommenen (dann „≈“)
 // Reservierungen haben keine Uhrzeit: gleichmäßig verteilt – vor/nach Mi 17:00 getrennt, wenn _wr eingetragen ist, sonst über die Woche (dann „≈“)
@@ -581,6 +586,7 @@ const OWN_CSS = `
 #own #btn-refresh{margin-top:10px;padding:12px}
 #own #status{margin:6px 0 0;text-align:center;font-size:12px}
 #own .f{border-top:1px solid #24364f;font-size:14px;color:var(--muted)}#own .f:first-of-type{border-top:0}#own .f>summary,#own a.f{display:block;padding:10px 2px;cursor:pointer;list-style:none}#own .f>summary::-webkit-details-marker{display:none}#own .f>summary::before{content:"▸ "}#own .f[open]>summary::before{content:"▾ "}
+#own-air table{width:100%;border-collapse:collapse;margin-top:4px}#own-air td{padding:5px 0;border-top:1px solid #24364f;color:var(--text)}
 #own-weds table{width:100%;border-collapse:collapse;margin-top:4px}#own-weds td{padding:5px 0;border-top:1px solid #24364f;color:var(--text)}#own-weds tr:first-child td{border:0;color:var(--muted)}
 #own a.f{color:var(--muted);text-decoration:none}#own .in{padding:0 2px 12px;line-height:1.5}#own .in ul{margin-bottom:10px}`;
 let ownOpen = "";
@@ -610,8 +616,10 @@ function ownLayout() {
   $("own-btn").append($("btn-refresh"), $("status"));
   const win = document.createElement("p"); win.id = "own-win"; win.className = "small"; win.style.margin = "10px 0 0";
   const weds = document.createElement("div"); weds.id = "own-weds"; weds.style.marginBottom = "10px";
+  const airD = document.createElement("div"); airD.id = "own-air"; airD.style.marginTop = "12px";
   if (isOwner) $("own-past").append(weds);
   $("own-past").append($("days"), $("btn-hist"), $("hist"), win);
+  if (isOwner) $("own-past").append(airD);
   o.append($("addfleet"));
   $("own-more").append($("me"), ver, $("btn-logout"));
   const box = document.createElement("div"), cap = document.createElement("span"); box.id = "langbox"; cap.id = "langcap";
@@ -649,6 +657,13 @@ function ownRender() {
   $("own-acc").textContent = oct;
   $("r-wed").hidden = $("r-wres").hidden = new Date() < wed17Of(lastReport.since);
   $("own-help").innerHTML = t("o_helptext") + "<br><br>" + t("intro3");
+  if (isOwner && uberWin && uberWin.all.length) {
+    const B = [[4, 8], [9, 12], [13, 16], [17, 20], [21, 3]], inB = (d, [a, b]) => { const h = d.getHours(); return a <= b ? h >= a && h <= b : h >= a || h <= b; };
+    const cnt = (x, b) => x.filter((d) => inB(d, b)).length, sm = $("own-air"), e = document.createElement("p");
+    sm.innerHTML = `<b>${t("o_air")}</b><br>${t("o_air_since", { d: dm(uberWin.all[uberWin.all.length - 1]) })}: <b>${t("o_air_of", { n: uberWin.air.length, a: uberWin.all.length })}</b> = ${p1(100 * uberWin.air.length / uberWin.all.length)}<table>` +
+      B.map((b) => { const a = cnt(uberWin.all, b), n = cnt(uberWin.air, b); return `<tr><td>${b[0]}–${b[1]} ${t("o_hr")}</td><td>${t("o_air_of", { n, a })}</td><td>${a ? p1(100 * n / a) : "–"}</td></tr>`; }).join("") + "</table>";
+    e.className = "small"; e.style.marginTop = "8px"; e.textContent = t("o_air_ex") + ": " + [uberWin.sample.air, uberWin.sample.city].filter(Boolean).join("  ///  "); sm.append(e);   // textContent: Nachrichtentext nie als HTML
+  }
   $("own-win").textContent = V.win ? t("o_check") + ": " + V.win : "";
 }
 
