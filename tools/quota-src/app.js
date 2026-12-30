@@ -256,7 +256,7 @@ const orderFacts = (m) => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(d).map((q) => [q.type, q.value]));
   return { m: m.id, d: `${parts.year}-${parts.month}-${parts.day}`, h: Number(parts.hour), p: pr ? Number((pr[1] || pr[2]).replace(",", ".")) : null, ...orderRoute(x) };
 };
-const ordOn = () => isOwner && LS.get("tq_ordstat") !== "0";
+const ordOn = () => isOwner && LS.get("tq_ordstat") === "1";   // einmal zugestimmt → Zeile verschwindet
 let ordBusy = false, ordCaught = false;   // ordCaught: neue Nachrichten seit dem letzten „Aktualisieren“ erfasst
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 async function putOrders(list) {
@@ -707,10 +707,10 @@ function ownLayout() {
   if (isOwner) $("own-past").append(weds);
   $("own-past").append($("days"), $("btn-hist"), $("hist"), win);
   if (isOwner) $("own-past").append(airD);
-  if (isOwner) {
+  if (isOwner && !ordOn()) {
     const lb = document.createElement("label"), cb = document.createElement("input"), tx = document.createElement("span");
-    lb.className = "f"; lb.id = "own-stat"; cb.type = "checkbox"; cb.checked = LS.get("tq_ordstat") !== "0"; tx.dataset.t = "o_stat"; tx.textContent = t("o_stat");
-    cb.onchange = () => { LS.set("tq_ordstat", cb.checked ? "1" : "0"); if (cb.checked) sendOrders(); };
+    lb.className = "f"; lb.id = "own-stat"; cb.type = "checkbox"; tx.dataset.t = "o_stat"; tx.textContent = t("o_stat");
+    cb.onchange = () => { LS.set("tq_ordstat", "1"); lb.remove(); sendOrders(); };
     lb.append(cb, tx); $("wed-bell").after(lb);
   }
   o.append($("addfleet"));
