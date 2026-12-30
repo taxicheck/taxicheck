@@ -739,17 +739,24 @@ function ownRender() {
   };
   const acc = S.accepted, done = S.done, noDone = done === null, oct = lastReport.total, res = S.reservations;
   const ww = isOwner ? wedWeeks() : null, dm = (d) => new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }).format(d);
+  // Mi 17:00 bis Montag: die gerade beendete Periode bleibt sichtbar (diese Zahl vergleicht man montags mit Uber), sonst wäre die Kachel leer
+  const fin = ww && weekStart(ww.now.from).getTime() === weekStart().getTime() ? ww.past.find((x) => x.b.getTime() === ww.now.from.getTime()) : null;
+  if (fin) { const q = 100 * fin.done / fin.acc; tile(T0, "t", q < 51.5 ? "bad" : q < 53 ? "warn" : "ok", t("o_wper", { a: dm(fin.a), b: dm(fin.b) }), p1(q), t("o_of", { d: fin.done, a: fin.acc })); }
   if (ww) {
     const n = ww.now, has = !n.missWed && n.acc > 0 && n.done !== null, q = has ? 100 * n.done / n.acc : null;
     const k = has ? Math.floor(n.done / 0.515 - n.acc) : null, need = has && k < 0 ? Math.ceil((0.515 * n.acc - n.done) / 0.485) : 0;
-    tile(T0, "t", q === null ? "" : q < 51.5 ? "bad" : q < 53 || n.blank ? "warn" : "ok", t("o_wtotal", { d: dm(n.from) }), q === null ? "–" : p1(q), n.missWed ? t("o_wmiss") : !has ? t("o_wnew") : lim(k >= 0 ? k : -need));
+    if (!fin) tile(T0, "t", q === null ? "" : q < 51.5 ? "bad" : q < 53 || n.blank ? "warn" : "ok", t("o_wtotal", { d: dm(n.from) }), q === null ? "–" : p1(q), n.missWed ? t("o_wmiss") : !has ? t("o_wnew") : lim(k >= 0 ? k : -need));
     $("own-weds").innerHTML = ww.past.length ? `<b>${t("o_wpast")}</b><table><tr><td></td><td>${t("o_ours")}</td><td>Uber</td></tr>` + ww.past.map((x) => `<tr><td>${dm(x.a)}–${dm(x.b)}</td><td>${p1(100 * x.done / x.acc)} <small>(${x.done}/${x.acc})</small></td><td>${x.uber === null ? "–" : p1(x.uber)}</td></tr>`).join("") + "</table>" : "";
   } else tile(T0, "t", V.q === undefined ? "" : st("result2"), t("o_total"), V.q === undefined ? "–" : p1(V.q), V.q === undefined ? t("o_nouber") : lim(V.n));
   const wn = S.week_can_skip !== undefined ? S.week_can_skip : S.week_need !== undefined ? -S.week_need : null, wp = !noDone && acc > 0 ? 100 * done / acc : null;
   tile(W0, "w", wp === null ? "" : st("result"), t("o_week", { d: new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }).format(lastReport.since) }), wp === null ? "–" : p1(wp),
     noDone ? t("o_nodone", { a: acc }) : t("o_of", { d: done, a: acc }));
   const why = $("own-why"); why.hidden = !ownOpen;
-  if (ownOpen === "t" && ww) {
+  if (ownOpen === "t" && fin) {
+    const n = ww.now;
+    why.innerHTML = `${t("o_wspan", { a: dm(fin.a), b: dm(fin.b) })}<br>${t("o_wacc")}: <b>${fin.acc}</b><br>${t("o_wdone")}: <b>${fin.done}</b><br>${fin.done} : ${fin.acc} = <b>${p1(100 * fin.done / fin.acc)}</b><br>${t("o_wmon")}`
+      + (n.acc > 0 && n.done !== null ? `<br><br>${t("o_wfrom", { d: dm(n.from) })}: ${t("o_of", { d: n.done, a: n.acc })}` : "");
+  } else if (ownOpen === "t" && ww) {
     const n = ww.now;
     why.innerHTML = `${t("o_wfrom", { d: dm(n.from) })}<br>` + (n.missWed ? t("o_wmiss") : `${t("o_wacc")}: <b>${n.acc}</b><br>${t("o_wdone")}: <b>${n.done ?? "–"}</b>` + (n.acc > 0 && n.done !== null ? `<br>${n.done} : ${n.acc} = <b>${p1(100 * n.done / n.acc)}</b>` : "") + (n.blank ? `<br>${t("o_wblank")}` : "")) + (S.uber_monday !== null ? `<br>${t("o_wuber")}: <b>${p1(S.uber_monday)}</b>` : "");
   } else if (ownOpen === "t") why.innerHTML = V.q === undefined ? t("o_nouber") : V.only ? `${t("o_unew")}: <b>${p1(V.st)}</b>`
