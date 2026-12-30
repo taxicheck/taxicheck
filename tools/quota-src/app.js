@@ -409,6 +409,7 @@ async function refresh() {
   // Inhaber: der Knopf darf nie hängen bleiben – nach 40 s freigeben, Verbindung erneuern, Eingaben sind längst gespeichert
   let alive = true, timer;
   refreshing = true; feed = null;
+  { const k = weekKey(weekStart()); if (new Date() >= wed17Of(weekStart()) && intOr(LS.get(k + "_w")) !== null) LS.set(k + "_wl", "1"); }   // Mittwochsstand eingetragen → Felder zu
   const late = new Promise((r) => { timer = setTimeout(() => r("late"), REFRESH_MAX); });
   try {
     if (await Promise.race([refreshRun(() => alive), late]) === "late") {
@@ -687,6 +688,7 @@ function ownLayout() {
 <div class="rows"><div class="r"><label data-t="o_acc"></label><b id="own-acc">–</b></div>
 <div class="r" id="r-res"><label for="in-res" data-t="o_res"></label></div><div class="r" id="r-done"><label for="in-done" data-t="o_done"></label></div>
 <div class="r" id="r-wed"><label for="in-wed" data-t="o_wed"></label></div><div class="r" id="r-wres"><label for="in-wres" data-t="o_wres"></label></div>
+<div class="r" id="r-wlock" hidden><label data-t="o_wlock"></label><b id="own-wl"></b></div>
 <div class="r" id="r-start"><label for="in-start" data-t="o_uber"></label></div></div>
 <div id="own-btn"></div>
 <a class="f" id="wed-bell" href="https://t.me/TaxiCheckEU_bot?start=quota" target="_blank" rel="noopener" data-t="bell"></a>
@@ -706,7 +708,11 @@ function ownLayout() {
   const airD = document.createElement("div"); airD.id = "own-air"; airD.style.marginTop = "12px";
   if (isOwner) $("own-past").append(weds);
   $("own-past").append($("days"), $("btn-hist"), $("hist"), win);
-  if (isOwner) $("own-past").append(airD);
+  if (isOwner) {
+    const fx = document.createElement("button"); fx.id = "btn-wfix"; fx.type = "button"; fx.className = "secondary"; fx.hidden = true; fx.dataset.t = "o_wfix";
+    fx.onclick = () => { if (!confirm(t("o_wask"))) return; LS.set(weekKey(lastReport.since) + "_wl", ""); ownRender(); $("in-wed").scrollIntoView({ block: "center" }); };
+    $("own-past").append(fx, airD);
+  }
   if (isOwner) ownStat();
   o.append($("addfleet"));
   $("own-more").append($("me"));
@@ -763,7 +769,10 @@ function ownRender() {
     : `${t(V.old ? "o_uold" : "o_unew")}: <b>${p1(V.st)}</b><br>${t(V.old ? "o_both" : "o_this")}: ${t("o_of", { d: V.d, a: V.a })} = <b>${p1(V.wp)}</b><br>${t("o_avg")}: <b>${p1(V.q)}</b>`;
   if (ownOpen === "w") why.innerHTML = `${t("o_acc")}: ${oct} + ${t("o_res").toLowerCase()}: ${res} = <b>${acc}</b><br>${t("o_done")}: <b>${noDone ? "–" : done}</b>` + (wn !== null ? `<br>${lim(wn)}` : "") + (!noDone && done > acc ? `<br>${t("o_gt")}` : "");
   $("own-acc").textContent = oct;
-  $("r-wed").hidden = $("r-wres").hidden = new Date() < wed17Of(lastReport.since);
+  const early = new Date() < wed17Of(lastReport.since), wk = weekKey(lastReport.since), lock = isOwner && !early && LS.get(wk + "_wl") === "1" && intOr(LS.get(wk + "_w")) !== null;
+  $("r-wed").hidden = $("r-wres").hidden = early || lock;
+  $("r-wlock").hidden = !lock; if ($("btn-wfix")) $("btn-wfix").hidden = !lock;
+  if (lock) $("own-wl").textContent = t("o_wlockv", { d: intOr(LS.get(wk + "_w")), r: intOr(LS.get(wk + "_wr")) || 0 });
   $("own-help").innerHTML = t("o_helptext") + "<br><br>" + t("intro3");
   if (isOwner && uberWin && uberWin.all.length) {
     const B = [[4, 8], [9, 12], [13, 16], [17, 20], [21, 3]], inB = (d, [a, b]) => { const h = d.getHours(); return a <= b ? h >= a && h <= b : h >= a || h <= b; };
@@ -790,6 +799,10 @@ function ownFix() {
     const kv = weekKey(new Date(2026, 11, 21));
     if (LS.get(kv) === "83") LS.set(kv, "85");
     LS.set("tq_fix2812b", "1");
+  }
+  if (!LS.get("tq_fix3012")) {                                  // 30.12. abends versehentlich 29 → 28 geändert; um 17:18 waren 29 gespeichert
+    if (LS.get(k + "_w") === "28") LS.set(k + "_w", "29");
+    LS.set("tq_fix3012", "1");
   }
   if (!LS.get("tq_fix2812c")) {                                 // „bis Mi 17:00“ der Vorwochen, laut Uber-Verlauf
     for (const [m, d, v] of [[10, 30, 32], [11, 7, 31], [11, 14, 26], [11, 21, 31]]) { const kw = weekKey(new Date(2026, m, d)) + "_w"; if (intOr(LS.get(kw)) === null) LS.set(kw, String(v)); }
