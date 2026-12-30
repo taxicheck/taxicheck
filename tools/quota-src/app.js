@@ -710,11 +710,10 @@ function ownLayout() {
   if (isOwner) ownStat();
   o.append($("addfleet"));
   $("own-more").append($("me"));
-  if (isOwner) {                                                    // „Условия“: was gesammelt wird; hier auch abschaltbar
+  if (isOwner) {                                                    // „Условия“: was gesammelt wird (Seite des Inhabers: ohne Abschalter, sein Wunsch 30.12.; vor Freigabe für andere Fahrer Widerruf klären)
     const d = document.createElement("details"); d.id = "own-terms"; d.style.margin = "8px 0";
-    d.innerHTML = `<summary data-t="o_terms"></summary><p class="small" data-t="o_termstext"></p><button type="button" class="secondary" id="btn-statoff" data-t="o_statoff"></button>`;
-    $("own-more").append(d); $("btn-statoff").hidden = !ordOn();
-    $("btn-statoff").onclick = () => { LS.set("tq_ordstat", "0"); ownStat(); };
+    d.innerHTML = `<summary data-t="o_terms"></summary><p class="small" data-t="o_termstext"></p>`;
+    $("own-more").append(d);
   }
   $("own-more").append(ver, $("btn-logout"));
   const box = document.createElement("div"), cap = document.createElement("span"); box.id = "langbox"; cap.id = "langcap";
@@ -723,11 +722,10 @@ function ownLayout() {
   applyLang();
 }
 function ownStat() {                                                 // Zeile nur, solange nicht zugestimmt; einmal tippen → weg
-  if ($("btn-statoff")) $("btn-statoff").hidden = !ordOn();
   if (ordOn() || $("own-stat")) return;
   const lb = document.createElement("label"), cb = document.createElement("input"), tx = document.createElement("span");
   lb.className = "f"; lb.id = "own-stat"; cb.type = "checkbox"; tx.dataset.t = "o_stat"; tx.textContent = t("o_stat");
-  cb.onchange = () => { LS.set("tq_ordstat", "1"); lb.remove(); ownStat(); sendOrders(); };
+  cb.onchange = () => { LS.set("tq_ordstat", "1"); lb.remove(); sendOrders(); };
   lb.append(cb, tx); $("wed-bell").after(lb);
 }
 function ownRender() {
