@@ -183,6 +183,18 @@ async function finishLogin() {
   await openMain();
 }
 
+// Inhaber: der Octopy-Verlauf wird pro „Aktualisieren“ nur EINMAL geladen, alle Zählungen lesen daraus (sonst 4× derselbe Verlauf → Telegram bremst)
+let feed = null, refreshing = false;
+const openFeed = (entity) => ({ it: client.iterMessages(entity, { limit: 8000, waitTime: 0.05 })[Symbol.asyncIterator](), buf: [], end: false });
+async function* msgsOf(entity, opt) {
+  if (!isOwner || !refreshing) { yield* client.iterMessages(entity, opt); return; }
+  const f = feed || (feed = openFeed(entity));
+  for (let i = 0; i < opt.limit; i++) {
+    if (i >= f.buf.length) { if (f.end) return; const r = await f.it.next(); if (r.done) { f.end = true; return; } f.buf.push(r.value); }
+    yield f.buf[i];
+  }
+}
+
 // Tageskey: ab der Woche 21.12.2026 nach Ortszeit; ältere Wochen behalten UTC-Keys (sonst zählt der Server Tagesmaxima doppelt)
 const LOCAL_KEYS_FROM = FUHR ? new Date(2099, 0, 1, 4, 0, 0) : new Date(2026, 11, 21, 4, 0, 0);   // Firmen-Fahrer: weiter UTC-Keys
 const dayKey = (d, weekSince) => (weekSince >= LOCAL_KEYS_FROM ? ymd(d) : d.toISOString().slice(0, 10));
@@ -190,7 +202,7 @@ async function countAccepted(since) {
   const entity = await client.getEntity(BOT);
   const perDay = new Map();
   let total = 0;
-  for await (const m of client.iterMessages(entity, { limit: 3000 })) {
+  for await (const m of msgsOf(entity, { limit: 3000 })) {
     const d = new Date(m.date * 1000);
     if (d < since) break;
     if (m.out || !m.message) continue;
@@ -209,7 +221,7 @@ async function countWeeks(n) {
   const weeks = []; for (let i = 1; i <= n; i++) weeks.push({ since: new Date(cur.getTime() - i * 7 * 864e5), until: new Date(cur.getTime() - (i - 1) * 7 * 864e5), total: 0, per: new Map() });
   const oldest = weeks[weeks.length - 1].since;
   let minD = Infinity, sawOlder = false;
-  for await (const m of client.iterMessages(entity, { limit: 5000 })) {
+  for await (const m of msgsOf(entity, { limit: 5000 })) {
     const d = new Date(m.date * 1000);
     if (d < oldest) { sawOlder = true; break; }
     minD = Math.min(minD, d.getTime());
@@ -245,23 +257,42 @@ const orderFacts = (m) => {
   return { m: m.id, d: `${parts.year}-${parts.month}-${parts.day}`, h: Number(parts.hour), p: pr ? Number((pr[1] || pr[2]).replace(",", ".")) : null, ...orderRoute(x) };
 };
 const ordOn = () => isOwner && LS.get("tq_ordstat") !== "0";
-let ordBusy = false;
+let ordBusy = false, ordCaught = false;   // ordCaught: neue Nachrichten seit dem letzten „Aktualisieren“ erfasst
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+async function putOrders(list) {
+  const items = list.filter((m) => !m.out && m.message && ORDER_RE.test(m.message)).map(orderFacts);
+  if (!items.length) return true;
+  const r = await fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ type: "orders", tg_id: String(me.id), consent: true, items }) });
+  return (await r.json()).ok === true;
+}
+// Schonend: je Schritt EINE Seite (100 Nachrichten), 15 s Pause, nie während „Aktualisieren“ oder im Hintergrund.
+// tq_ord_top = neueste erfasste Nachricht, tq_ord_low = wie weit zurück schon gelesen, tq_ord_end = Verlauf komplett. Doppelte verwirft der Server.
 async function sendOrders() {
   if (!ordOn() || ordBusy || !me) return;
   ordBusy = true;
+  const num = (k) => parseInt(LS.get(k), 10) || 0, idle = () => ordOn() && !refreshing && !document.hidden;
   try {
-    const last = parseInt(LS.get("tq_ord_last"), 10) || 0, entity = await client.getEntity(BOT), items = [];
-    for await (const m of client.iterMessages(entity, last ? { limit: 20000, minId: last } : { limit: 20000 })) {
-      if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
-      items.push(orderFacts(m));
-    }
-    items.reverse();                                               // älteste zuerst: nach Abbruch geht es an der richtigen Stelle weiter
-    for (let i = 0; i < items.length; i += 300) {
-      if (!ordOn()) return;
-      const part = items.slice(i, i + 300);
-      const r = await fetch(ACCESS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ type: "orders", tg_id: String(me.id), consent: true, items: part }) });
-      const j = await r.json(); if (!j.ok) return;
-      LS.set("tq_ord_last", String(part[part.length - 1].m));
+    const entity = await client.getEntity(BOT);
+    let head = 0, off = 0;                                          // neue Nachrichten seit dem letzten Mal
+    for (let n = 0; n < 200 && idle(); n++) {
+      const top = num("tq_ord_top"), fresh = !top || !ordCaught;
+      if (!fresh && LS.get("tq_ord_end")) return;
+      const from = fresh ? off : num("tq_ord_low");
+      const page = [...await client.getMessages(entity, from ? { limit: 100, offsetId: from } : { limit: 100 })];
+      const use = fresh && top ? page.filter((m) => m.id > top) : page;
+      if (!await putOrders(use)) return;
+      const low = page.length ? page[page.length - 1].id : 0;
+      if (!fresh) { if (low) LS.set("tq_ord_low", String(low)); else LS.set("tq_ord_end", "1"); }
+      else {
+        if (!head && page.length) head = page[0].id;
+        if (!top || use.length < page.length || !page.length) {     // Anschluss erreicht
+          if (head) LS.set("tq_ord_top", String(Math.max(head, top)));
+          if (!top && low) LS.set("tq_ord_low", String(low));
+          ordCaught = true; if (!head) return;
+          head = off = 0;
+        } else off = low;
+      }
+      await nap(15000);
     }
   } catch (_) { /* nächstes Mal */ } finally { ordBusy = false; }
 }
@@ -270,7 +301,7 @@ async function countUberWin() {
   const cut = lastWed17(), entity = await client.getEntity(BOT), all = [], air = [];
   let pre = 0, stop = null, older = false;
   const far = isOwner ? new Date(cut.getFullYear(), cut.getMonth(), cut.getDate() - 22) : null;   // Inhaber: auch die drei Mi–Mi-Wochen davor
-  for await (const m of client.iterMessages(entity, { limit: 8000 })) {
+  for await (const m of msgsOf(entity, { limit: 8000 })) {
     const d = new Date(m.date * 1000);
     if (stop && d < stop) { older = true; break; }   // Woche des 200. Auftrags vollständig gezählt
     if (m.out || !m.message || !ORDER_RE.test(m.message)) continue;
@@ -371,28 +402,49 @@ async function showHist() {
   finally { $("btn-hist").disabled = false; $("status").textContent = ""; }
 }
 
+const REFRESH_MAX = 40000;
 async function refresh() {
+  if (!isOwner) return refreshRun(() => true);
+  if (refreshing) return;
+  // Inhaber: der Knopf darf nie hängen bleiben – nach 40 s freigeben, Verbindung erneuern, Eingaben sind längst gespeichert
+  let alive = true, timer;
+  refreshing = true; feed = null;
+  const late = new Promise((r) => { timer = setTimeout(() => r("late"), REFRESH_MAX); });
+  try {
+    if (await Promise.race([refreshRun(() => alive), late]) === "late") {
+      alive = false; $("btn-refresh").disabled = false; $("status").textContent = "";
+      if (lastReport) renderReport(lastReport);
+      err(t("o_slow"));
+      client.disconnect().then(() => client.connect()).catch(() => {});
+    }
+  } finally { clearTimeout(timer); refreshing = false; feed = null; }
+}
+async function refreshRun(live) {
   err("");
   $("btn-refresh").disabled = true;
   $("status").textContent = t("loading");
   try {
     const since = weekStart();
     const { total, perDay } = await countAccepted(since);
+    if (!live()) return;
     const pk = "tq_prevacc_" + weekKey(since);
     if (!LS.get(pk)) { try { const [w] = await countWeeks(1); if (w.total) LS.set(pk, String(w.total)); } catch (_) {} }
     try {
       if (isOwner) { const w4 = await countWeeks(4); prevWeeks = w4.slice(0, 2); w4.forEach(sendHist); }   // Inhaber: 4 Vorwochen gleich an den Server (für die Kalibrierung)
       else prevWeeks = await countWeeks(2);
     } catch (_) { prevWeeks = null; }
+    if (!live()) return;
     if (isOwner || KIRI) { try { uberWin = await countUberWin(); } catch (_) { uberWin = null; } }
+    if (!live()) return;
     lastReport = { since, total, perDay, at: new Date() };
     renderReport(lastReport);
-    setTimeout(sendOrders, 2500);
+    ordCaught = false; setTimeout(sendOrders, 5000);
   } catch (e) {
+    if (!live()) return;
     const msg = e?.errorMessage || e?.message || String(e);
     err(/USERNAME_NOT_OCCUPIED|USERNAME_INVALID|No user has/.test(msg) ? t("err_nobot") : t("err_generic") + " " + msg);
   } finally {
-    $("btn-refresh").disabled = false;
+    if (live()) $("btn-refresh").disabled = false;
   }
 }
 
