@@ -375,7 +375,8 @@ function wedList_() {                           // [{id, name, page, lang}] бе
   const all = P.getProperty("WED_ALL") === "1", owner = String(P.getProperty("OWNER_CHAT_ID") || ""), out = {};
   const put = (id, name, page, lang) => { id = String(id); if (!id || out[id]) return; const p = String(P.getProperty("PG_" + id) || "").split("|"); out[id] = { id: id, name: name, page: p[0] || page, lang: p[1] || lang }; };
   put(owner, "владелец", "/q/lab-ccb89aa5/", "ru");
-  const may = (id) => all || String(id) === WED_KIRILL, pg = (id, d) => String(id) === WED_KIRILL ? "/q/kirill-7f3a/" : d;
+  const onK = (id) => String(P.getProperty("PG_" + id) || "").indexOf("/q/kirill-7f3a/") === 0;   // по ссылке Кирилла (например, его папа Андрей)
+  const may = (id) => all || String(id) === WED_KIRILL || onK(id), pg = (id, d) => String(id) === WED_KIRILL ? "/q/kirill-7f3a/" : d;
   rows_(accSheet_()).forEach((r) => { if (r[5] === "ok" && may(r[0])) put(r[0], r[1], pg(r[0], "/q/driver-78d1/"), "ru"); });
   rows_(driversSh_()).forEach((r) => { if (r[4] === "ok" && may(r[0]) && fleet_(r[1]) && !fleetOff_(r[1])) put(r[0], r[2], pg(r[0], "/q/fuhr-c7392bd3/"), String(r[0]) === WED_KIRILL ? "ru" : "de"); });
   return Object.keys(out).map((k) => out[k]);
